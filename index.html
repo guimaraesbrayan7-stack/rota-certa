@@ -1,0 +1,969 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f7b5f">
+<title>Rota Certa</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{
+  --bg:#f3f5f4; --card:#ffffff; --fg:#14201b; --muted:#5d6b65; --line:#dde3e0; --soft:#e8efec;
+  --accent:#0f7b5f; --accent-fg:#fff; --warn:#b4540a; --bad:#b3261e; --done:#8a9690;
+  --font:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#0f1513; --card:#18211e; --fg:#e6ece9; --muted:#93a29b; --line:#2a3631; --soft:#1f2b27;
+  --accent:#2fbf94; --accent-fg:#06130e; --warn:#f0a35c; --bad:#ff8a80; --done:#55625c; color-scheme:dark}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{background:var(--bg);color:var(--fg);font:15px/1.45 var(--font);
+  padding:max(12px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) calc(84px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+.wrap{max-width:720px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+h1{font-size:22px;margin:4px 0 0}
+h2{font-size:17px;margin:0}
+.sub{color:var(--muted);margin:0;font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px}
+label,.lbl{font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+textarea,input,select{width:100%;font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px}
+input[type=checkbox]{width:auto}
+textarea{min-height:110px;resize:vertical}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row>*{min-width:0}
+.grow{flex:1}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.grid2>div{display:flex;flex-direction:column;gap:4px;min-width:0}
+button,.btn{font:inherit;font-weight:600;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:8px;padding:10px 14px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+button.primary,.btn.primary{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+button.big{width:100%;font-size:16px;padding:14px}
+button.danger{color:var(--bad)}
+button.sm,.btn.sm{padding:6px 10px;font-size:13px}
+button:disabled{opacity:.55;cursor:default}
+button:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
+.chk{display:flex;gap:8px;align-items:center;font-size:14px}
+.status{font-size:14px;color:var(--muted);min-height:1.2em;margin:0}
+.status.err{color:var(--warn)}
+ul.list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.item{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:grid;grid-template-columns:38px 1fr;gap:4px 10px}
+.num{width:34px;height:34px;border-radius:50%;background:var(--accent);color:var(--accent-fg);display:grid;place-items:center;font-weight:700;font-size:14px;grid-row:span 2}
+.item.done .num{background:var(--done)}
+.item.failed .num{background:var(--bad)}
+.item.bad .num{background:var(--warn)}
+.item.done,.item.failed{opacity:.7}
+.addr{min-width:0;overflow-wrap:anywhere;font-weight:600}
+.meta{color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.acts{grid-column:1/-1;display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
+.chip{font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;background:var(--soft);color:var(--fg)}
+.chip.late{background:var(--bad);color:#fff}
+.chip.warn{background:var(--warn);color:#fff}
+.edit{grid-column:1/-1;display:flex;flex-direction:column;gap:8px;border-top:1px dashed var(--line);padding-top:8px;margin-top:4px}
+.next{border:2px solid var(--accent)}
+.next .bigaddr{font-size:19px;font-weight:700;overflow-wrap:anywhere}
+.next .acts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.next .acts .btn,.next .acts button{padding:13px}
+.progress{height:8px;background:var(--soft);border-radius:99px;overflow:hidden}
+.progress>div{height:100%;background:var(--accent);width:0}
+#map{height:300px;border-radius:12px;border:1px solid var(--line);z-index:0}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;font-variant-numeric:tabular-nums}
+.stats b{font-size:19px;display:block}
+.stats span{color:var(--muted);font-size:12px}
+.money b{font-size:24px}
+.neg{color:var(--bad)}
+.hint{font-size:13px;color:var(--muted);margin:0}
+.reasons{display:flex;gap:6px;flex-wrap:wrap}
+.thumb{width:64px;height:64px;object-fit:cover;border-radius:8px;border:1px solid var(--line)}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);
+  padding:6px max(8px,env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));z-index:1000}
+nav.tabs button{border:0;background:none;flex-direction:column;gap:2px;font-size:12px;color:var(--muted);padding:6px}
+nav.tabs button .ic{font-size:20px}
+nav.tabs button[aria-selected=true]{color:var(--accent)}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+td,th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left}
+td.r,th.r{text-align:right}
+.tablewrap{overflow-x:auto}
+details summary{cursor:pointer;font-weight:600;padding:6px 0}
+.leaflet-div-icon.pin{background:var(--accent);color:var(--accent-fg);border:2px solid #fff;border-radius:50%;font:700 11px/20px var(--font);text-align:center}
+.leaflet-div-icon.pin.start{background:#222;color:#fff}
+.leaflet-div-icon.pin.ok{background:var(--done)}
+
+.alert{border-color:var(--warn);border-width:2px;cursor:pointer}
+.verdict{font-size:20px;font-weight:700}
+.verdict.good{color:var(--accent)} .verdict.mid{color:var(--warn)} .verdict.bad{color:var(--bad)}
+.big-num{font-size:30px;font-weight:700;font-variant-numeric:tabular-nums}
+.grp{grid-column:1/-1;display:flex;flex-direction:column;gap:6px;background:var(--soft);border-radius:8px;padding:8px}
+.grp .row{justify-content:space-between}
+.mini{width:110px;padding:6px 8px;font-size:14px}
+.walk{background:var(--soft);border-radius:8px;padding:10px;font-weight:600}
+button.retry{border-color:var(--accent);color:var(--accent)}
+.full{grid-column:1/-1}
+@media (max-width:380px){.stats{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Rota Certa</h1>
+    <p class="sub" id="headSub">Planeje, entregue e feche o dia sabendo quanto sobrou no bolso.</p>
+    <button id="installBtn" class="sm primary" type="button" style="margin-top:8px" hidden>📲 Instalar na tela inicial</button>
+  </header>
+  <div id="alertBar" class="card alert" role="button" tabindex="0" hidden></div>
+
+  <!-- ============ PLANEJAR ============ -->
+  <section id="tab-plan" class="wrap" style="gap:14px">
+    <div class="card">
+      <h2>Saída</h2>
+      <label for="start">Ponto de partida</label>
+      <div class="row">
+        <input id="start" class="grow" placeholder="Endereço de saída (ou use o GPS)">
+        <button id="gps" type="button">📍 GPS</button>
+      </div>
+      <label for="city">Cidade / UF</label>
+      <input id="city" placeholder="Ex.: Campinas, SP">
+      <div class="grid2">
+        <div><label for="depart">Hora de saída</label><input id="depart" type="time"></div>
+        <div><label for="svc">Minutos por parada</label><input id="svc" type="number" min="0" max="30" inputmode="numeric"></div>
+      </div>
+      <label class="chk"><input type="checkbox" id="round"> Voltar ao ponto de partida no final</label>
+      <div class="grid2">
+        <div><label for="autoNav">Ao concluir, abrir</label><select id="autoNav"><option value="waze">Waze na próxima</option><option value="gmaps">Google Maps na próxima</option><option value="">Nada (eu abro)</option></select></div>
+        <div><label for="walkM">Fazer a pé até</label><select id="walkM"><option value="0">Desligado</option><option value="100">100 m</option><option value="200">200 m</option><option value="300">300 m</option></select></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Adicionar entregas</h2>
+      <textarea id="addrs" placeholder="Um endereço por linha&#10;Rua das Flores, 120 - Centro&#10;Av. Brasil, 4500, CEP 13070-000&#10;-22.9035, -47.0606"></textarea>
+      <div class="row">
+        <button id="addBtn" class="primary grow" type="button">Adicionar à lista</button>
+        <button id="micBtn" type="button" title="Ditar endereço">🎤 Falar</button>
+      </div>
+      <div class="row">
+        <button id="camBtn" class="grow" type="button">📷 Ler etiqueta</button>
+        <button id="fileBtn" class="grow" type="button">📄 Importar planilha</button>
+      </div>
+      <input id="camInput" type="file" accept="image/*" capture="environment" hidden>
+      <input id="fileInput" type="file" accept=".csv,.txt,text/csv,text/plain" hidden>
+      <div id="ocrBox" class="card" style="background:var(--soft)" hidden>
+        <span class="lbl">Endereço lido da etiqueta (confira)</span>
+        <textarea id="ocrText" style="min-height:80px"></textarea>
+        <div class="row"><button id="ocrAdd" class="primary grow" type="button">Adicionar</button><button id="ocrMore" type="button">📷 Outra</button><button id="ocrCancel" type="button">Fechar</button></div>
+      </div>
+      <p class="status" id="addStatus"></p>
+    </div>
+
+    <div class="card">
+      <div class="row"><h2 class="grow">Paradas (<span id="cnt">0</span>)</h2><button id="clearBtn" class="sm danger" type="button">Limpar tudo</button></div>
+      <p class="hint">Toque em ✏️ para pôr telefone, janela de horário, prioridade ou observação.</p>
+      <ul class="list" id="planList"></ul>
+      <button id="optBtn" class="primary big" type="button">⚡ Otimizar e começar</button>
+      <p class="status" id="optStatus" role="status"></p>
+    </div>
+
+    <div class="card" id="simCard">
+      <h2>Vale a pena?</h2>
+      <p class="hint">Antes de aceitar a rota: veja quanto sobra depois do combustível e do desgaste do carro (configure na aba Carro).</p>
+      <div class="grid2">
+        <div><label for="routePay">Rota paga (total R$)</label><input id="routePay" type="number" step="0.01" inputmode="decimal" placeholder="Vazio = R$ por entrega"></div>
+        <div><label for="goalHour">Sua meta R$/hora</label><input id="goalHour" type="number" step="1" inputmode="decimal" placeholder="Ex.: 30"></div>
+      </div>
+      <button id="simBtn" class="big" type="button">💡 Calcular se vale a pena</button>
+      <div id="simOut" class="wrap" style="gap:10px" hidden></div>
+    </div>
+  </section>
+
+  <!-- ============ EM ROTA ============ -->
+  <section id="tab-route" class="wrap" style="gap:14px" hidden>
+    <div id="routeEmpty" class="card">
+      <h2>Nenhuma rota ainda</h2>
+      <p class="hint">Adicione as entregas na aba Planejar e toque em Otimizar rota. A ordem, a previsão de chegada e os botões de navegação aparecem aqui.</p>
+    </div>
+    <div id="routeBody" class="wrap" style="gap:14px" hidden>
+      <div class="card">
+        <div class="row"><b class="grow" id="progTxt"></b><span class="meta" id="endEta"></span></div>
+        <div class="progress"><div id="progBar"></div></div>
+        <div class="stats">
+          <div><b id="stKm">–</b><span id="stKmLbl">km restantes</span></div>
+          <div><b id="stTime">–</b><span>tempo restante</span></div>
+          <div><b id="stLate">0</b><span>fora do horário</span></div>
+        </div>
+      </div>
+      <div id="nextCard"></div>
+      <div class="row">
+        <button id="reoptBtn" class="grow" type="button">🔄 Reotimizar daqui</button>
+        <button id="loadBtn" class="grow" type="button">📦 Ordem de carga</button>
+      </div>
+      <p class="status" id="routeStatus" role="status"></p>
+      <div id="loadCard" class="card" hidden>
+        <h2>Ordem de carga</h2>
+        <p class="hint">Escreva o número no pacote. Coloque os últimos no fundo do porta-malas e os primeiros à mão.</p>
+        <div class="tablewrap"><table><thead><tr><th>Nº</th><th>Endereço</th><th>Onde pôr</th></tr></thead><tbody id="loadTable"></tbody></table></div>
+      </div>
+      <div id="map"></div>
+      <p class="hint">Pino no lugar errado? Arraste no mapa e toque em Reotimizar.</p>
+      <h2>Próximas</h2>
+      <ul class="list" id="routeList"></ul>
+      <details><summary>Concluídas (<span id="doneCnt">0</span>)</summary><ul class="list" id="doneList"></ul></details>
+    </div>
+  </section>
+
+  <!-- ============ GANHOS ============ -->
+  <section id="tab-money" class="wrap" style="gap:14px" hidden>
+    <div class="card">
+      <h2>Ganhos de hoje</h2>
+      <div class="grid2">
+        <div><label for="perPkg">R$ por entrega</label><input id="perPkg" type="number" step="0.01" inputmode="decimal" placeholder="Ex.: 4,50"></div>
+        <div><label for="fixed">R$ fixo do dia</label><input id="fixed" type="number" step="0.01" inputmode="decimal" placeholder="Ex.: 0"></div>
+        <div><label for="kmL">Carro faz (km/l)</label><input id="kmL" type="number" step="0.1" inputmode="decimal"></div>
+        <div><label for="fuel">Combustível R$/litro</label><input id="fuel" type="number" step="0.01" inputmode="decimal"></div>
+        <div><label for="other">Outros gastos R$</label><input id="other" type="number" step="0.01" inputmode="decimal" placeholder="Pedágio, lanche…"></div>
+        <div><label for="extraKm">Km extras</label><input id="extraKm" type="number" step="0.1" inputmode="decimal" placeholder="Ida ao centro, volta…"></div>
+      </div>
+    </div>
+    <div class="card money">
+      <div class="stats">
+        <div><b id="mGross">R$ 0</b><span>bruto</span></div>
+        <div><b id="mCost">R$ 0</b><span>gastos</span></div>
+        <div><b id="mNet">R$ 0</b><span>lucro</span></div>
+      </div>
+      <p class="hint" id="mBreak"></p>
+      <div class="stats">
+        <div><b id="mDone">0</b><span>entregues</span></div>
+        <div><b id="mFail">0</b><span>não entregues</span></div>
+        <div><b id="mKm">0</b><span>km rodados</span></div>
+        <div><b id="mHours">–</b><span>horas</span></div>
+        <div><b id="mPerHour">–</b><span>lucro por hora</span></div>
+        <div><b id="mPerKm">–</b><span>lucro por km</span></div>
+      </div>
+      <div class="row">
+        <button id="copyBtn" class="grow" type="button">📋 Copiar resumo</button>
+        <a id="waBtn" class="btn grow" target="_blank" rel="noopener">WhatsApp</a>
+        <button id="csvBtn" class="grow" type="button">⬇️ Relatório</button>
+      </div>
+      <button id="closeDay" class="primary big" type="button">Encerrar o dia</button>
+      <p class="status" id="moneyStatus"></p>
+    </div>
+    <div class="card">
+      <h2>Histórico</h2>
+      <div class="stats" id="histSum"></div>
+      <div class="tablewrap"><table><thead><tr><th>Dia</th><th class="r">Entr.</th><th class="r">Km</th><th class="r">Lucro</th></tr></thead><tbody id="histTable"></tbody></table></div>
+    </div>
+  </section>
+
+  <!-- ============ CARRO ============ -->
+  <section id="tab-car" class="wrap" style="gap:14px" hidden>
+    <div class="card">
+      <h2>Quanto cada km custa de verdade</h2>
+      <p class="hint">Além do combustível, o carro gasta óleo e pneu, precisa de revisão e perde valor. Preencha o que souber; o que ficar vazio fica fora da conta.</p>
+      <div class="grid2">
+        <div><label for="oilR">Troca de óleo R$</label><input id="oilR" type="number" step="0.01" inputmode="decimal" placeholder="Ex.: 250"></div>
+        <div><label for="oilKm">A cada (km)</label><input id="oilKm" type="number" inputmode="numeric" placeholder="Ex.: 5000"></div>
+        <div><label for="tireR">Jogo de pneus R$</label><input id="tireR" type="number" step="0.01" inputmode="decimal" placeholder="Ex.: 1600"></div>
+        <div><label for="tireKm">Duram (km)</label><input id="tireKm" type="number" inputmode="numeric" placeholder="Ex.: 40000"></div>
+        <div><label for="carVal">Valor do carro hoje R$</label><input id="carVal" type="number" step="1" inputmode="decimal" placeholder="Ex.: 45000"></div>
+        <div><label for="depPct">Perde por ano (%)</label><input id="depPct" type="number" step="0.5" inputmode="decimal" placeholder="Ex.: 8"></div>
+        <div><label for="maintYear">Revisões e consertos por ano R$</label><input id="maintYear" type="number" step="1" inputmode="decimal" placeholder="Ex.: 1500"></div>
+        <div><label for="fixedYear">Seguro + IPVA + licenc. por ano R$</label><input id="fixedYear" type="number" step="1" inputmode="decimal" placeholder="Ex.: 3500"></div>
+        <div class="full"><label for="kmYear">Quantos km você roda por ano</label><input id="kmYear" type="number" inputmode="numeric" placeholder="Ex.: 30000"></div>
+      </div>
+      <div id="costOut" class="wrap" style="gap:8px"></div>
+    </div>
+    <div class="card">
+      <h2>Manutenção</h2>
+      <label for="odo">Km no painel hoje</label>
+      <input id="odo" type="number" inputmode="numeric" placeholder="Ex.: 87450">
+      <p class="hint">Quando você encerra o dia, o app soma os km rodados. Confira com o painel de vez em quando. Os intervalos são sugestões: siga o manual do seu carro.</p>
+      <ul class="list" id="maintList"></ul>
+      <div class="row"><input id="newMaintName" class="grow" placeholder="Outro item (ex.: bateria)"><input id="newMaintKm" class="mini" type="number" inputmode="numeric" placeholder="a cada km"><button id="addMaint" type="button">Adicionar</button></div>
+    </div>
+  </section>
+</div>
+
+<nav class="tabs" role="tablist">
+  <button type="button" role="tab" data-tab="plan" aria-selected="true"><span class="ic">📝</span>Planejar</button>
+  <button type="button" role="tab" data-tab="route" aria-selected="false"><span class="ic">🧭</span>Em rota</button>
+  <button type="button" role="tab" data-tab="money" aria-selected="false"><span class="ic">💰</span>Ganhos</button>
+  <button type="button" role="tab" data-tab="car" aria-selected="false"><span class="ic">🚗</span>Carro</button>
+</nav>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+'use strict';
+/* ---------- utilidades ---------- */
+const $ = s => document.querySelector(s);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const uid = () => Math.random().toString(36).slice(2, 10);
+const brl = v => 'R$ ' + (Math.round(v * 100) / 100).toFixed(2).replace('.', ',');
+const km1 = v => v.toFixed(1).replace('.', ',');
+const hhmm = ms => { const d = new Date(ms); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+const dur = sec => { const m = Math.max(0, Math.round(sec / 60)); return m >= 60 ? Math.floor(m / 60) + 'h' + String(m % 60).padStart(2, '0') : m + ' min'; };
+const num = v => { const n = parseFloat(String(v).replace(',', '.')); return isFinite(n) ? n : 0; };
+function todayAt(t, base) { if (!t) return null; const [h, m] = t.split(':').map(Number); const d = new Date(base || Date.now()); d.setHours(h, m, 0, 0); return d.getTime(); }
+function el(tag, cls, txt) { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
+function btn(txt, fn, cls) { const b = el('button', cls ?? 'sm', txt); b.type = 'button'; b.onclick = fn; return b; }
+function link(txt, href, cls) { const a = el('a', 'btn ' + (cls ?? 'sm'), txt); a.href = href; a.target = '_blank'; a.rel = 'noopener'; return a; }
+function status(id, msg, err) { const s = $(id); s.textContent = msg || ''; s.className = 'status' + (err ? ' err' : ''); }
+function hav(a, b) { const R = 6371, r = x => x * Math.PI / 180, dLa = r(b.lat - a.lat), dLo = r(b.lng - a.lng);
+  const h = Math.sin(dLa / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(dLo / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); }
+
+/* ---------- estado ---------- */
+const DEF = { set: { start: '', city: '', depart: '', svc: '2', round: false, perPkg: '', fixed: '', kmL: '10', fuel: '6.00', other: '', extraKm: '',
+    routePay: '', goalHour: '', autoNav: 'waze', walkM: '200', odo: '', oilR: '', oilKm: '', tireR: '', tireKm: '', carVal: '', depPct: '', maintYear: '', fixedYear: '', kmYear: '' },
+  startCoord: null, stops: [], route: null, day: null, hist: [], geo: {},
+  maint: [ { id: 'oleo', name: 'Troca de óleo e filtro', every: 5000, last: '' }, { id: 'rodizio', name: 'Rodízio e alinhamento', every: 10000, last: '' },
+    { id: 'ar', name: 'Filtro de ar', every: 10000, last: '' }, { id: 'freio', name: 'Pastilhas de freio', every: 20000, last: '' }, { id: 'correia', name: 'Correia dentada', every: 50000, last: '' } ] };
+let S;
+try { S = Object.assign({}, DEF, JSON.parse(localStorage.getItem('rotacerta2') || '{}')); S.set = Object.assign({}, DEF.set, S.set); } catch (e) { S = structuredClone(DEF); }
+let saveT;
+function save() { clearTimeout(saveT); saveT = setTimeout(flush, 150); }
+function flush() { clearTimeout(saveT); { try { localStorage.setItem('rotacerta2', JSON.stringify(S)); } catch (e) { status('#optStatus', 'Memória do navegador cheia: as fotos ficam, mas encerre o dia para liberar espaço.', true); } } }
+window.addEventListener('pagehide', flush);
+document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
+const byId = id => S.stops.find(s => s.id === id);
+
+/* ---------- fotos (IndexedDB) ---------- */
+let idb;
+function db() { return idb || (idb = new Promise((res, rej) => { const r = indexedDB.open('rotacerta', 1);
+  r.onupgradeneeded = () => r.result.createObjectStore('fotos'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); })); }
+async function putPhoto(id, blob) { const d = await db(); return new Promise((res, rej) => { const t = d.transaction('fotos', 'readwrite'); t.objectStore('fotos').put(blob, id); t.oncomplete = res; t.onerror = () => rej(t.error); }); }
+async function getPhoto(id) { const d = await db(); return new Promise(res => { const q = d.transaction('fotos').objectStore('fotos').get(id); q.onsuccess = () => res(q.result); q.onerror = () => res(null); }); }
+async function clearPhotos() { try { const d = await db(); d.transaction('fotos', 'readwrite').objectStore('fotos').clear(); } catch (e) {} }
+async function shrink(file) { const img = await createImageBitmap(file); const k = Math.min(1, 1280 / Math.max(img.width, img.height));
+  const c = document.createElement('canvas'); c.width = img.width * k; c.height = img.height * k; c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  return new Promise(r => c.toBlob(r, 'image/jpeg', .72)); }
+
+/* ---------- abas ---------- */
+let wake;
+function showTab(t) {
+  document.querySelectorAll('nav.tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === t));
+  ['plan', 'route', 'money', 'car'].forEach(x => $('#tab-' + x).hidden = x !== t);
+  if (t === 'car') renderCar();
+  if (t === 'route') { renderRoute(); keepAwake(); }
+  if (t === 'money') renderMoney();
+  if (t === 'plan') renderPlan();
+  window.scrollTo(0, 0);
+}
+async function keepAwake() { try { if ('wakeLock' in navigator && !wake) { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => wake = null); } } catch (e) {} }
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('#tab-route').hidden) keepAwake(); });
+document.querySelectorAll('nav.tabs button').forEach(b => b.onclick = () => showTab(b.dataset.tab));
+
+/* ---------- campos de configuração ---------- */
+['start', 'city', 'depart', 'svc', 'perPkg', 'fixed', 'kmL', 'fuel', 'other', 'extraKm', 'routePay', 'goalHour', 'autoNav', 'walkM',
+ 'odo', 'oilR', 'oilKm', 'tireR', 'tireKm', 'carVal', 'depPct', 'maintYear', 'fixedYear', 'kmYear'].forEach(k => {
+  const i = $('#' + k); i.value = S.set[k];
+  i.addEventListener('input', () => { S.set[k] = i.value; if (k === 'start') S.startCoord = null; save();
+    if (!$('#tab-money').hidden) renderMoney(); if (!$('#tab-car').hidden) renderCarCost(); if (k === 'odo') { renderMaint(); renderAlerts(); }
+    if (['routePay', 'goalHour', 'perPkg', 'fixed', 'kmL', 'fuel', 'walkM'].includes(k)) renderSim(); });
+});
+$('#round').checked = S.set.round; $('#round').onchange = e => { S.set.round = e.target.checked; save(); };
+
+$('#gps').onclick = async () => {
+  status('#addStatus', 'Pegando sua localização…');
+  try { const p = await gps(15000); S.startCoord = p; S.set.start = 'Minha localização (' + p.lat.toFixed(5) + ', ' + p.lng.toFixed(5) + ')'; $('#start').value = S.set.start; save(); status('#addStatus', 'Localização pega.'); }
+  catch (e) { status('#addStatus', 'Não consegui o GPS. Permita a localização no navegador ou digite o endereço.', true); }
+};
+function gps(timeout) { return new Promise((res, rej) => { if (!navigator.geolocation) return rej(new Error('sem gps'));
+  navigator.geolocation.getCurrentPosition(p => res({ lat: p.coords.latitude, lng: p.coords.longitude }), rej, { enableHighAccuracy: true, timeout, maximumAge: 30000 }); }); }
+
+/* ---------- adicionar paradas ---------- */
+function addLines(text) {
+  const lines = text.split(/\r?\n/).map(s => s.trim()).filter(s => s.length > 3);
+  for (const addr of lines) S.stops.push({ id: uid(), addr, phone: '', from: '', to: '', prio: 1, note: '', st: 'pending' });
+  save(); renderPlan(); return lines.length;
+}
+$('#addBtn').onclick = () => { const n = addLines($('#addrs').value); $('#addrs').value = ''; status('#addStatus', n ? n + ' endereço(s) adicionado(s).' : 'Digite ou cole pelo menos um endereço.', !n); };
+
+// voz
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+if (!SR) $('#micBtn').hidden = true;
+$('#micBtn').onclick = () => {
+  const r = new SR(); r.lang = 'pt-BR'; r.interimResults = false;
+  status('#addStatus', 'Pode falar o endereço…');
+  r.onresult = e => { const t = e.results[0][0].transcript; const ta = $('#addrs'); ta.value = (ta.value.trim() ? ta.value.trim() + '\n' : '') + t; status('#addStatus', 'Entendi: "' + t + '". Confira e toque em Adicionar.'); };
+  r.onerror = () => status('#addStatus', 'Não entendi. Tente de novo falando rua, número e bairro.', true);
+  r.start();
+};
+
+// planilha / texto
+$('#fileBtn').onclick = () => $('#fileInput').click();
+$('#fileInput').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return; e.target.value = '';
+  const txt = await f.text(); const rows = txt.split(/\r?\n/).filter(Boolean);
+  const sep = (rows[0].match(/;/g) || []).length >= (rows[0].match(/,/g) || []).length && rows[0].includes(';') ? ';' : (rows[0].includes('\t') ? '\t' : null);
+  let out = [];
+  if (sep) {
+    const head = rows[0].split(sep).map(h => h.toLowerCase());
+    const ia = head.findIndex(h => /endere|address|logradouro|rua/.test(h)), ip = head.findIndex(h => /fone|tel|celular|whats/.test(h)), io = head.findIndex(h => /obs|nota|compl/.test(h));
+    const body = ia >= 0 ? rows.slice(1) : rows;
+    for (const r of body) { const c = r.split(sep).map(x => x.replace(/^"|"$/g, '').trim()); const a = c[ia >= 0 ? ia : 0]; if (!a) continue;
+      S.stops.push({ id: uid(), addr: a, phone: ip >= 0 ? c[ip] || '' : '', from: '', to: '', prio: 1, note: io >= 0 ? c[io] || '' : '', st: 'pending' }); out.push(a); }
+    save(); renderPlan();
+  } else out = Array(addLines(txt));
+  status('#addStatus', out.length + ' endereço(s) importado(s) de ' + f.name + '.');
+};
+
+// leitura de etiqueta (OCR, roda no próprio celular)
+let tessP;
+function loadTess() { return tessP || (tessP = new Promise((res, rej) => { const s = document.createElement('script');
+  s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js'; s.onload = () => res(window.Tesseract); s.onerror = () => { tessP = null; rej(new Error('sem internet')); }; document.head.append(s); })); }
+$('#camBtn').onclick = $('#ocrMore').onclick = () => $('#camInput').click();
+$('#ocrCancel').onclick = () => $('#ocrBox').hidden = true;
+$('#ocrAdd').onclick = () => { const t = $('#ocrText').value.replace(/\n+/g, ', ').replace(/\s+/g, ' ').trim(); if (t) { addLines(t); status('#addStatus', 'Adicionado: ' + t); } $('#ocrBox').hidden = true; };
+$('#camInput').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return; e.target.value = '';
+  status('#addStatus', 'Lendo a etiqueta… (a primeira vez demora, baixa o leitor de texto)');
+  try {
+    const T = await loadTess(); const img = await shrink(f);
+    const { data } = await T.recognize(img, 'por');
+    $('#ocrText').value = pickAddress(data.text); $('#ocrBox').hidden = false;
+    status('#addStatus', 'Confira o texto, corrija se precisar e toque em Adicionar.');
+  } catch (err) { status('#addStatus', 'Não consegui ler a etiqueta. Tire a foto mais perto, com boa luz, ou digite o endereço.', true); }
+};
+function pickAddress(text) {
+  const L = text.split('\n').map(s => s.replace(/[|_]+/g, ' ').trim()).filter(s => s.length > 2);
+  const street = /\b(rua|r\.|av\.?|avenida|travessa|tv\.?|alameda|al\.|estrada|estr\.|rodovia|rod\.|pra[çc]a|largo|viela|servid[aã]o|quadra|qd)\b/i;
+  const cep = /\b\d{5}-?\d{3}\b/;
+  let i = L.findIndex(l => street.test(l));
+  if (i < 0) i = L.findIndex(l => cep.test(l));
+  if (i < 0) return L.slice(0, 3).join('\n');
+  const pick = [L[i]];
+  for (let j = i + 1; j < Math.min(L.length, i + 3); j++) if (cep.test(L[j]) || /bairro|centro|jardim|jd\.|vila|parque|\d/i.test(L[j])) pick.push(L[j]);
+  return pick.join('\n');
+}
+
+/* ---------- lista de planejamento ---------- */
+const PRIO = ['Primeiro', 'Normal', 'Por último'];
+let editing = null;
+function stopMeta(s) {
+  const m = el('div', 'meta');
+  if (s.from || s.to) m.append(el('span', 'chip', '⏰ ' + (s.from || '…') + '–' + (s.to || '…')));
+  if (s.tries > 1) m.append(el('span', 'chip warn', s.tries + 'ª tentativa'));
+  if (s.prio !== 1 && !(s.tries > 1)) m.append(el('span', 'chip', PRIO[s.prio]));
+  if (s.phone) m.append(el('span', 'chip', '📞 ' + s.phone));
+  if (s.note) m.append(el('span', null, s.note));
+  if (s.bad) m.append(el('span', 'chip warn', 'Endereço não encontrado'));
+  return m;
+}
+function editor(s, after) {
+  const box = el('div', 'edit');
+  const f = (lab, type, val, ph) => { const w = el('div'); w.style.cssText = 'display:flex;flex-direction:column;gap:4px;min-width:0'; const l = el('span', 'lbl', lab); const i = el('input'); i.type = type; i.value = val || ''; if (ph) i.placeholder = ph; w.append(l, i); return [w, i]; };
+  const [wa, ia] = f('Endereço', 'text', s.addr);
+  const [wp, ip] = f('Telefone do cliente', 'tel', s.phone, '11 91234-5678');
+  const [wf, iF] = f('Entregar a partir de', 'time', s.from);
+  const [wt, iT] = f('Entregar até', 'time', s.to);
+  const [wn, iN] = f('Observação', 'text', s.note, 'Portão azul, deixar com porteiro…');
+  const ws = el('div'); ws.style.cssText = 'display:flex;flex-direction:column;gap:4px'; ws.append(el('span', 'lbl', 'Prioridade'));
+  const sel = el('select'); PRIO.forEach((p, i) => { const o = el('option', null, p); o.value = i; sel.append(o); }); sel.value = s.prio; ws.append(sel);
+  const g = el('div', 'grid2'); g.append(wf, wt);
+  box.append(wa, wp, g, ws, wn, el('div', 'row'));
+  box.lastChild.append(btn('Salvar', () => {
+    if (ia.value.trim() !== s.addr) { s.addr = ia.value.trim(); delete s.lat; delete s.lng; delete s.bad; }
+    Object.assign(s, { phone: ip.value.trim(), from: iF.value, to: iT.value, prio: +sel.value, note: iN.value.trim() });
+    editing = null; save(); after();
+  }, 'sm primary'), btn('Cancelar', () => { editing = null; after(); }));
+  return box;
+}
+function renderPlan() {
+  const ul = $('#planList'); ul.replaceChildren();
+  const list = S.stops.filter(s => s.st === 'pending');
+  $('#cnt').textContent = list.length;
+  if (!list.length) { const li = el('li', 'hint', 'Nenhuma parada ainda. Cole os endereços acima, dite, leia a etiqueta ou importe uma planilha.'); ul.append(li); }
+  list.forEach((s, i) => {
+    const li = el('li', 'item' + (s.bad ? ' bad' : ''));
+    li.append(el('div', 'num', s.n || i + 1), el('div', 'addr', s.addr), stopMeta(s));
+    const a = el('div', 'acts');
+    a.append(btn('✏️ Editar', () => { editing = s.id; renderPlan(); }), btn('🗑️ Remover', () => { S.stops = S.stops.filter(x => x !== s); save(); renderPlan(); }, 'sm danger'));
+    li.append(a);
+    if (editing === s.id) li.append(editor(s, renderPlan));
+    ul.append(li);
+  });
+}
+let clearArm = 0;
+$('#clearBtn').onclick = () => {
+  if (Date.now() - clearArm > 4000) { clearArm = Date.now(); status('#optStatus', 'Toque de novo em Limpar tudo para apagar as paradas pendentes.', true); return; }
+  S.stops = S.stops.filter(s => s.st !== 'pending'); if (!S.stops.length) S.route = null; save(); renderPlan(); status('#optStatus', 'Lista limpa.');
+};
+
+/* ---------- localizar endereços ---------- */
+function parseCoord(t) { const m = t.match(/(-?\d{1,2}\.\d{3,})\s*[,; ]\s*(-?\d{1,3}\.\d{3,})/); return m ? { lat: +m[1], lng: +m[2] } : null; }
+let lastReq = 0;
+async function nominatim(q) {
+  const wait = 1100 - (Date.now() - lastReq); if (wait > 0) await sleep(wait); lastReq = Date.now();
+  const r = await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=br&q=' + encodeURIComponent(q), { headers: { 'Accept-Language': 'pt-BR' } });
+  if (!r.ok) return null; const j = await r.json(); return j[0] ? { lat: +j[0].lat, lng: +j[0].lon } : null;
+}
+async function geocode(addr) {
+  const c = parseCoord(addr); if (c) return c;
+  const city = S.set.city.trim(), cityName = city.split(',')[0].trim().toLowerCase();
+  const cepM = addr.match(/\b(\d{5})-?(\d{3})\b/);
+  const clean = addr.replace(/\bcep:?\s*\d{5}-?\d{3}\b/ig, '').replace(/\b\d{5}-?\d{3}\b/g, '').replace(/\s{2,}/g, ' ').replace(/[,\s-]+$/, '').trim();
+  const withCity = s => city && !s.toLowerCase().includes(cityName) ? s + ', ' + city : s;
+  const key = withCity(clean).toLowerCase() + (cepM ? '|' + cepM[0] : '');
+  if (S.geo[key]) return S.geo[key];
+  const tries = [withCity(clean), withCity(clean.replace(/\s*-\s*[^,\d]*$/, ''))];
+  if (cepM) {
+    try { const v = await (await fetch('https://viacep.com.br/ws/' + cepM[1] + cepM[2] + '/json/')).json();
+      if (v && v.logradouro) { const nm = clean.match(/,\s*(\d+)/) || clean.match(/\b(\d{1,5})\b/);
+        tries.push(v.logradouro + (nm ? ', ' + nm[1] : '') + ', ' + v.localidade + ', ' + v.uf, v.logradouro + ', ' + v.bairro + ', ' + v.localidade + ', ' + v.uf); } } catch (e) {}
+  }
+  for (const t of [...new Set(tries)]) { const r = await nominatim(t); if (r) { S.geo[key] = r; save(); return r; } }
+  return null;
+}
+
+/* ---------- distâncias ---------- */
+async function matrix(pts) {
+  if (pts.length <= 100) {
+    try {
+      const r = await fetch('https://router.project-osrm.org/table/v1/driving/' + pts.map(p => p.lng.toFixed(6) + ',' + p.lat.toFixed(6)).join(';') + '?annotations=distance,duration');
+      const j = await r.json();
+      if (j.code === 'Ok') return { d: j.distances.map(r => r.map(x => x == null ? 9e6 : Math.round(x))), t: j.durations.map(r => r.map(x => x == null ? 9e5 : Math.round(x))), road: true };
+    } catch (e) {}
+  }
+  const d = pts.map(a => pts.map(b => Math.round(hav(a, b) * 1350)));
+  return { d, t: d.map(r => r.map(x => Math.round(x / 1000 / 28 * 3600))), road: false };
+}
+
+/* ---------- otimizador: janelas de horário + prioridade ---------- */
+// idx 0 = origem. win[i] = [inicio,fim] em ms ou null. rank: 0 primeiro, 1 normal, 2 último.
+function makeEval(T, t0, svc, win, rank, round) {
+  return path => {
+    let t = t0, prev = 0, late = 0, pen = 0, maxR = 0;
+    for (let k = 0; k < path.length; k++) { const i = path[k];
+      t += T[prev][i] * 1000; const w = win[i];
+      if (w) { if (w[0] && t < w[0]) t = w[0]; if (w[1] && t > w[1]) late += t - w[1]; }
+      t += svc[i]; if (rank[i] < maxR) pen++; else maxR = rank[i]; prev = i; }
+    if (round) t += T[prev][0] * 1000;
+    return (t - t0) / 1000 + late / 1000 * 6 + pen * 7200;
+  };
+}
+function solve(D, T, n, t0, svc, win, rank, round, budgetMs) {
+  const cost = makeEval(T, t0, svc, win, rank, round);
+  // início: vizinho mais próximo, grupo de prioridade por grupo
+  const left = new Set(Array.from({ length: n }, (_, i) => i + 1)); let path = [], last = 0;
+  for (const r of [0, 1, 2]) { let pool = [...left].filter(i => rank[i] === r);
+    while (pool.length) { let b = pool[0]; for (const j of pool) if (D[last][j] < D[last][b]) b = j; path.push(b); left.delete(b); pool = pool.filter(x => x !== b); last = b; } }
+  let best = cost(path); const stop = Date.now() + (budgetMs || 2500); let improved = true;
+  while (improved && Date.now() < stop) {
+    improved = false;
+    for (let i = 0; i < n - 1 && Date.now() < stop; i++) for (let k = i + 1; k < n; k++) {
+      const c = path.slice(0, i).concat(path.slice(i, k + 1).reverse(), path.slice(k + 1)); const v = cost(c);
+      if (v < best - 1e-6) { path = c; best = v; improved = true; } }
+    for (let len = 1; len <= 3 && Date.now() < stop; len++) for (let i = 0; i + len <= n; i++) {
+      const seg = path.slice(i, i + len), rest = path.slice(0, i).concat(path.slice(i + len));
+      for (let j = 0; j <= rest.length; j++) { if (j === i) continue; const c = rest.slice(0, j).concat(seg, rest.slice(j)); const v = cost(c);
+        if (v < best - 1e-6) { path = c; best = v; improved = true; break; } } }
+  }
+  return path;
+}
+
+async function buildRoute(reopt, simOnly) {
+  const pend = S.stops.filter(s => s.st === 'pending');
+  if (!pend.length) throw new Error('Nenhuma parada pendente.');
+  const say = m => { status('#optStatus', m); status('#routeStatus', m); };
+  let origin, t0 = Date.now();
+  if (reopt) {
+    say('Pegando sua posição…');
+    try { origin = await gps(8000); } catch (e) {
+      const lastDone = S.stops.filter(s => s.st !== 'pending' && s.lat != null).sort((a, b) => b.at - a.at)[0];
+      origin = lastDone ? { lat: lastDone.lat, lng: lastDone.lng } : S.route?.origin; }
+  } else {
+    origin = S.startCoord;
+    if (!origin) { if (!S.set.start.trim()) throw new Error('Informe o ponto de partida ou toque em GPS.');
+      say('Procurando o ponto de partida…'); origin = await geocode(S.set.start.trim());
+      if (!origin) throw new Error('Não achei o ponto de partida. Confira o endereço.'); S.startCoord = origin; }
+    const dep = todayAt(S.set.depart); if (dep && dep > Date.now() - 3600e3) t0 = dep;
+  }
+  const todo = pend.filter(s => s.lat == null);
+  for (let i = 0; i < todo.length; i++) { say('Procurando endereço ' + (i + 1) + ' de ' + todo.length + '…');
+    let c = null; try { c = await geocode(todo[i].addr); } catch (e) {}
+    if (c) { todo[i].lat = c.lat; todo[i].lng = c.lng; delete todo[i].bad; } else todo[i].bad = true; }
+  const ok = pend.filter(s => s.lat != null);
+  if (!ok.length) throw new Error('Não achei nenhum endereço. Confira a cidade e os nomes das ruas.');
+  say('Calculando a melhor ordem…'); await sleep(30);
+  // junta pacotes do mesmo endereço (mesmo número e mesmo ponto no mapa)
+  const groups = [];
+  for (const s of ok) { delete s.g; const g = groups.find(g => hav(g[0], s) < 0.03 && houseNo(g[0].addr) === houseNo(s.addr)); if (g) g.push(s); else groups.push([s]); }
+  groups.forEach(g => { if (g.length > 1) g.forEach(s => s.g = g[0].id); });
+  const reps = groups.map(g => ({ lat: g[0].lat, lng: g[0].lng, n: g.length,
+    from: g.map(s => s.from).filter(Boolean).sort().pop() || '', to: g.map(s => s.to).filter(Boolean).sort()[0] || '', prio: Math.min(...g.map(s => s.prio)) }));
+  const pts = [origin, ...reps], M = await matrix(pts);
+  const win = pts.map((s, i) => i && (s.from || s.to) ? [todayAt(s.from, t0), todayAt(s.to, t0)] : null);
+  const rank = pts.map((s, i) => i ? s.prio : 0);
+  const svcMs = num(S.set.svc) * 60000, svc = pts.map((s, i) => i ? svcMs * s.n : 0);
+  const path = solve(M.d, M.t, reps.length, t0, svc, win, rank, S.set.round, reps.length > 60 ? 4000 : 2500);
+  const order = path.flatMap(i => groups[i - 1].map(s => s.id));
+  const idx = { o: 0 }; groups.forEach((g, k) => g.forEach(s => idx[s.id] = k + 1));
+  const started = S.stops.some(s => s.st !== 'pending');
+  if (!started) order.forEach((id, i) => byId(id).n = i + 1);
+  else { let mx = Math.max(0, ...S.stops.map(s => s.n || 0)); order.forEach(id => { const s = byId(id); if (!s.n) s.n = ++mx; }); }
+  const doneOrder = S.route ? S.route.order.filter(id => byId(id) && byId(id).st !== 'pending') : [];
+  S.route = { pts: ['o', ...groups.map(g => g[0].id)], idx, d: M.d, t: M.t, road: M.road, origin, at: t0, round: S.set.round, order: [...doneOrder, ...order], svc: svcMs };
+  if (!reopt) { const L0 = live(); S.route.plan = { km: L0.km, sec: (L0.end - Math.max(Date.now(), t0)) / 1000, n: ok.length, stops: groups.length }; }
+  if (!S.day && !simOnly) S.day = { start: Date.now() };
+  save();
+  const bad = pend.filter(s => s.bad).length;
+  return bad ? bad + ' endereço(s) não encontrado(s) ficaram fora da rota. Corrija na aba Planejar.' : '';
+}
+$('#optBtn').onclick = async () => {
+  $('#optBtn').disabled = true;
+  try { const w = await buildRoute(false); renderPlan(); status('#optStatus', w || 'Rota pronta.', !!w); showTab('route'); status('#routeStatus', w || 'Rota pronta. Boa entrega!', !!w); }
+  catch (e) { status('#optStatus', e.message, true); renderPlan(); }
+  finally { $('#optBtn').disabled = false; }
+};
+$('#simBtn').onclick = async () => {
+  $('#simBtn').disabled = true; $('#optBtn').disabled = true;
+  try { const w = await buildRoute(false, true); renderPlan(); status('#optStatus', w, !!w); status('#routeStatus', ''); renderSim(); $('#simOut').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
+  catch (e) { status('#optStatus', e.message, true); renderPlan(); }
+  finally { $('#simBtn').disabled = false; $('#optBtn').disabled = false; }
+};
+function simCalc() {
+  const P = S.route?.plan; if (!P) return null;
+  const pay = num(S.set.routePay) > 0 ? num(S.set.routePay) + num(S.set.fixed) : P.n * num(S.set.perPkg) + num(S.set.fixed);
+  const km = P.km + num(S.set.extraKm), hours = P.sec / 3600;
+  const fuel = num(S.set.kmL) > 0 ? km / num(S.set.kmL) * num(S.set.fuel) : 0, wear = km * wearPerKm().total;
+  const cost = fuel + wear + num(S.set.other), net = pay - cost;
+  return { P, pay, km, hours, fuel, wear, cost, net, perHour: hours > 0 ? net / hours : 0, perKm: km > 0 ? net / km : 0, perStop: P.n ? net / P.n : 0 };
+}
+function renderSim() {
+  const o = $('#simOut'), c = simCalc(); if (!c) { o.hidden = true; return; }
+  o.hidden = false; o.replaceChildren();
+  if (!c.pay) { o.append(el('p', 'status err', 'Informe quanto a rota paga aqui, ou o R$ por entrega na aba Ganhos.')); return; }
+  const goal = num(S.set.goalHour); let v, cls;
+  if (c.net <= 0) { v = '❌ Prejuízo: não pega'; cls = 'bad'; }
+  else if (!goal) { v = 'Sobra ' + brl(c.net) + ' (' + brl(c.perHour) + '/h)'; cls = 'good'; }
+  else if (c.perHour >= goal) { v = '✅ Vale a pena'; cls = 'good'; }
+  else if (c.perHour >= goal * .8) { v = '⚠️ No limite da sua meta'; cls = 'mid'; }
+  else { v = '❌ Abaixo da sua meta'; cls = 'bad'; }
+  o.append(el('div', 'verdict ' + cls, v));
+  const st = el('div', 'stats');
+  [[brl(c.net), 'lucro estimado'], [brl(c.perHour), 'por hora'], [brl(c.perKm), 'por km'], [km1(c.km) + ' km', 'distância'], [dur(c.hours * 3600), 'tempo estimado'], [brl(c.perStop), 'lucro por pacote']]
+    .forEach(([b, l]) => { const d = el('div'); d.append(el('b', null, b), el('span', null, l)); st.append(d); });
+  o.append(st);
+  o.append(el('p', 'hint', 'Recebe ' + brl(c.pay) + ' · combustível ' + brl(c.fuel) + ' · desgaste ' + brl(c.wear) + (num(S.set.other) ? ' · outros ' + brl(num(S.set.other)) : '') +
+    ' · ' + c.P.n + ' pacotes em ' + c.P.stops + ' paradas' + (S.route.road ? '' : ' · distância estimada em linha reta') + (num(S.set.extraKm) ? '' : '. Some a ida e volta do galpão em "Km extras" (aba Ganhos).')));
+  if (goal && c.perHour < goal && c.hours > 0) o.append(el('p', 'hint', 'Para bater ' + brl(goal) + '/h, esta rota precisaria pagar pelo menos ' + brl(goal * c.hours + c.cost) + '.'));
+  const go = btn('Aceitei: começar a rota', () => { if (!S.day) S.day = { start: Date.now() }; save(); showTab('route'); }, 'primary big'); o.append(go);
+}
+$('#reoptBtn').onclick = async () => {
+  $('#reoptBtn').disabled = true;
+  try { const w = await buildRoute(true); renderRoute(); status('#routeStatus', w || 'Rota refeita a partir de onde você está.', !!w); }
+  catch (e) { status('#routeStatus', e.message, true); }
+  finally { $('#reoptBtn').disabled = false; }
+};
+
+/* ---------- cálculo ao vivo da rota ---------- */
+function houseNo(a) { const t = a.replace(/\b\d{5}-?\d{3}\b/g, ''); const m = t.match(/,\s*(?:n[º°o.]*\s*)?(\d{1,5})\b/i) || t.match(/\b(\d{1,5})\b/); return m ? m[1] : ''; }
+function legM(aId, bId) { // metros e segundos entre dois pontos da rota
+  const R = S.route, ix = id => R.idx ? (R.idx[id] ?? -1) : R.pts.indexOf(id), i = ix(aId), j = ix(bId);
+  if (i >= 0 && j >= 0) return [R.d[i][j], R.t[i][j]];
+  const p = aId === 'o' ? R.origin : byId(aId), q = bId === 'o' ? R.origin : byId(bId);
+  const m = hav(p, q) * 1350; return [m, m / 1000 / 28 * 3600];
+}
+function live() {
+  const R = S.route; if (!R) return null;
+  const all = R.order.map(byId).filter(Boolean);
+  const done = all.filter(s => s.st !== 'pending').sort((a, b) => a.at - b.at);
+  const pend = all.filter(s => s.st === 'pending' && s.lat != null);
+  let prev = 'o', t = R.at;
+  const lastDone = done.filter(s => s.at >= R.at - 1).pop();
+  if (lastDone && R.pts.includes(lastDone.id)) { prev = lastDone.id; t = Math.max(lastDone.at, Date.now()); }
+  else if (done.length && lastDone) { prev = lastDone.id; t = Math.max(lastDone.at, Date.now()); }
+  else t = Math.max(R.at, Date.now() < R.at ? R.at : Date.now());
+  let m = 0, late = 0; const eta = {}, walk = {};
+  // a pé: depois de estacionar (anchor), paradas a até W km do carro são feitas andando
+  const W = num(S.set.walkM) / 1000, pos = id => id === 'o' ? R.origin : byId(id), WALK = 4.5; // km/h
+  let anchor = lastDone && R.park && byId(R.park) ? R.park : prev, here = prev;
+  for (const s of pend) {
+    let dm = 0, ds = 0, foot = 0;
+    const dA = anchor === 'o' ? Infinity : hav(pos(anchor), s);
+    if (W && dA <= W) { const wk = hav(pos(here), s) * 1.3; ds = wk / WALK * 3600; if (dA > .03 || wk > .04) { foot = Math.max(10, Math.round(wk * 1000)); walk[s.id] = anchor; } }
+    else { const back = here !== anchor ? hav(pos(here), pos(anchor)) * 1.3 / WALK * 3600 : 0; [dm, ds] = legM(anchor, s.id); ds += back; anchor = s.id; }
+    here = s.id; t += ds * 1000; m += dm;
+    const f = todayAt(s.from, R.at), u = todayAt(s.to, R.at); if (f && t < f) t = f;
+    eta[s.id] = { t, leg: dm / 1000, walk: foot, late: u && t > u }; if (u && t > u) late++; t += R.svc; prev = s.id; }
+  if (R.round && pend.length) { const [dm, ds] = legM(anchor, 'o'); m += dm; t += ds * 1000; }
+  return { all, done, pend, eta, walk, km: m / 1000, end: t, late };
+}
+function loadSpot(i, n) { const f = i / n; return f < 1 / 3 ? 'Banco do passageiro / frente' : f < 2 / 3 ? 'Banco de trás' : 'Porta-malas (fundo)'; }
+const navW = s => 'https://waze.com/ul?navigate=yes&ll=' + s.lat + ',' + s.lng;
+const navG = s => 'https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=' + s.lat + ',' + s.lng;
+const phoneDigits = p => { let d = (p || '').replace(/\D/g, ''); if (d.length >= 10 && d.length <= 11) d = '55' + d; return d; };
+
+/* ---------- concluir parada ---------- */
+function finish(s, st, reason, quiet, plus) {
+  const L = live(); const prevStop = L && L.done.length ? L.done[L.done.length - 1].id : 'o', e = L && L.eta[s.id];
+  s.km = e ? e.leg : S.route ? legM(prevStop, s.id)[0] / 1000 : 0;
+  if (S.route && e) S.route.park = e.walk ? L.walk[s.id] : s.id;
+  s.st = st; s.reason = reason || ''; s.at = Date.now() + (plus || 0);
+  if (!S.day) S.day = { start: Date.now() };
+  if (!quiet) { save(); renderRoute(); }
+}
+function retryLater(list) {
+  const ids = list.map(s => s.id);
+  list.forEach(s => { s.tries = (s.tries || 1) + 1; if (s.prio0 == null) s.prio0 = s.prio; s.prio = 2; });
+  S.route.order = [...S.route.order.filter(id => !ids.includes(id)), ...ids]; save(); renderRoute();
+  status('#routeStatus', (list.length > 1 ? list.length + ' pacotes foram' : 'Pacote #' + list[0].n + ' foi') + ' para o fim da rota. Se reotimizar, continuam por último.');
+}
+function goNext(prev) { // abre a navegação na próxima parada (precisa rodar dentro do toque)
+  const L = live(), nx = L && L.pend[0];
+  if (!nx) { status('#routeStatus', '🎉 Última parada concluída!'); return; }
+  if (prev.some(p => p.id === nx.id)) { status('#routeStatus', 'Só falta essa parada. Tente de novo mais tarde.'); return; }
+  if (prev.some(p => p.g && p.g === nx.g)) return;
+  if (L.eta[nx.id].walk) { status('#routeStatus', '🚶 Próxima a pé: uns ' + L.eta[nx.id].walk + ' m. Deixe o carro onde está.'); return; }
+  if (!S.set.autoNav) return;
+  window.open(S.set.autoNav === 'waze' ? navW(nx) : navG(nx), '_blank');
+}
+function finishMany(list, st, reason) { list.forEach((s, i) => finish(s, st, reason, true, i)); save(); renderRoute(); }
+function undo(s) { s.st = 'pending'; s.reason = ''; s.at = null; s.km = 0; if (S.route) delete S.route.park; save(); renderRoute(); }
+async function addPhoto(s) {
+  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.capture = 'environment';
+  inp.onchange = async () => { const f = inp.files[0]; if (!f) return; try { await putPhoto(s.id, await shrink(f)); s.photo = true; save(); renderRoute(); status('#routeStatus', 'Foto do comprovante salva.'); } catch (e) { status('#routeStatus', 'Não consegui salvar a foto.', true); } };
+  inp.click();
+}
+
+/* ---------- tela Em rota ---------- */
+let map, layer, failFor = null, showLoad = false;
+function renderRoute() {
+  const L = live();
+  $('#routeEmpty').hidden = !!L; $('#routeBody').hidden = !L; if (!L) return;
+  const total = L.all.length, nd = L.done.length;
+  $('#progTxt').textContent = nd + ' de ' + total + ' concluídas';
+  $('#progBar').style.width = (total ? nd / total * 100 : 0) + '%';
+  $('#endEta').textContent = L.pend.length ? 'termina ~' + hhmm(L.end) : '';
+  $('#stKm').textContent = km1(L.km); $('#stKmLbl').textContent = S.route.road ? 'km restantes' : 'km restantes (estimado)';
+  $('#stTime').textContent = L.pend.length ? dur((L.end - Math.max(Date.now(), S.route.at)) / 1000) : '–';
+  $('#stLate').textContent = L.late;
+
+  // próxima parada
+  const nc = $('#nextCard'); nc.replaceChildren();
+  const nx = L.pend[0];
+  const grp = []; if (nx) { if (nx.g) { for (const s of L.pend) { if (s.g === nx.g) grp.push(s); else break; } } else grp.push(nx); }
+  if (nx) {
+    const c = el('div', 'card next'), e = L.eta[nx.id];
+    const top = el('div', 'meta'); top.append(el('span', 'chip', grp.length > 1 ? grp.map(s => '#' + s.n).join(' ') : 'Pacote #' + nx.n), el('span', null, 'Próxima parada · chega ~' + hhmm(e.t) + ' · ' + (e.walk ? '🚶 ' + e.walk + ' m a pé' : km1(e.leg) + ' km')));
+    if (grp.length > 1) top.prepend(el('span', 'chip warn', '📦 ' + grp.length + ' pacotes aqui'));
+    if (e.late) top.append(el('span', 'chip late', 'Atrasada para a janela'));
+    c.append(top, el('div', 'bigaddr', nx.addr), stopMeta(nx));
+    const onFoot = L.pend.filter(x => L.walk[x.id] && L.walk[x.id] === (L.walk[nx.id] || nx.id) && !grp.includes(x));
+    if (e.walk) c.append(el('div', 'walk', '🚶 Vá a pé: o carro está a poucos passos. Leve o pacote #' + grp.map(s => s.n).join(', #') + '.'));
+    else if (onFoot.length) { const far = Math.max(...onFoot.map(x => Math.round(hav(nx, x) * 1000)));
+      c.append(el('div', 'walk', '🅿️ Estacione aqui e faça a pé mais ' + onFoot.length + ' entrega' + (onFoot.length > 1 ? 's' : '') + ' (até ' + far + ' m). Já leve: #' + [...grp, ...onFoot].map(s => s.n).join(', #'))); }
+    const a = el('div', 'acts');
+    a.append(link('Waze', navW(nx), 'primary'), link('Google Maps', navG(nx), 'primary'));
+    a.append(btn(grp.length > 1 ? '✓ Entregar todos (' + grp.length + ')' : '✓ Entregue', () => { finishMany(grp, 'done'); goNext(grp); }, ''),
+      btn(grp.length > 1 ? '✗ Nenhum entregue' : '✗ Não entregue', () => { failFor = grp.map(s => s.id); renderRoute(); }, 'danger'));
+    a.append(btn(nx.photo ? '📷 Trocar foto' : '📷 Foto comprovante', () => addPhoto(nx), ''));
+    if (nx.phone) { const d = phoneDigits(nx.phone);
+      a.append(link('Avisar cliente', 'https://wa.me/' + d + '?text=' + encodeURIComponent('Olá! Sou o entregador do seu pedido. Devo chegar por volta de ' + hhmm(e.t) + '. Endereço: ' + nx.addr), ''));
+      a.append(link('📞 Ligar', 'tel:+' + d, '')); }
+    c.append(a);
+    if (grp.length > 1) { const g = el('div', 'grp'); g.append(el('span', 'lbl', 'Um por um'));
+      grp.forEach(s => { const r = el('div', 'row'); const t = el('span', 'grow', '#' + s.n + ' · ' + s.addr); t.style.minWidth = '0';
+        r.append(t, btn('✓', () => { finish(s, 'done'); goNext([s]); }, 'sm'), btn('✗', () => { failFor = [s.id]; renderRoute(); }, 'sm danger')); g.append(r); });
+      c.append(g); }
+    if (failFor && failFor.some(id => grp.some(s => s.id === id))) {
+      const tgt = failFor.map(byId).filter(Boolean);
+      const r = el('div', 'reasons'); r.append(el('span', 'lbl', 'Motivo' + (tgt.length === 1 && grp.length > 1 ? ' (#' + tgt[0].n + ')' : '') + ':'));
+      r.append(btn('⏰ Ausente: tentar no fim da rota', () => { failFor = null; retryLater(tgt); goNext(tgt); }, 'sm retry'));
+      ['Cliente ausente (desisti)', 'Endereço não encontrado', 'Recusou', 'Local fechado', 'Área de risco', 'Outro'].forEach(m => r.append(btn(m, () => { failFor = null; finishMany(tgt, 'failed', m.replace(' (desisti)', '')); goNext(tgt); }, 'sm')));
+      r.append(btn('Cancelar', () => { failFor = null; renderRoute(); }, 'sm'));
+      c.append(r);
+    }
+    nc.append(c);
+  } else {
+    const c = el('div', 'card'); c.append(el('h2', null, L.all.length ? '🎉 Todas as paradas concluídas' : 'Sem paradas'), el('p', 'hint', 'Veja quanto sobrou na aba Ganhos e encerre o dia por lá.'));
+    nc.append(c);
+  }
+
+  // próximas
+  const ul = $('#routeList'); ul.replaceChildren();
+  L.pend.slice(grp.length).forEach((s, k) => {
+    const i = k + grp.length, e = L.eta[s.id], li = el('li', 'item');
+    li.append(el('div', 'num', s.n), el('div', 'addr', s.addr));
+    const m = stopMeta(s); m.prepend(el('span', null, '~' + hhmm(e.t) + ' · ' + (e.walk ? '🚶 ' + e.walk + ' m a pé' : km1(e.leg) + ' km'))); if (e.late) m.prepend(el('span', 'chip late', 'Atrasada'));
+    if (s.g) m.prepend(el('span', 'chip warn', '📦 ' + L.pend.filter(x => x.g === s.g).length + ' no mesmo endereço'));
+    li.append(m);
+    const a = el('div', 'acts');
+    a.append(link('Waze', navW(s)), link('Maps', navG(s)), btn('↑', () => move(s.id, -1)), btn('↓', () => move(s.id, 1)), btn('Fazer agora', () => move(s.id, -i)));
+    li.append(a); ul.append(li);
+  });
+  if (L.pend.length <= grp.length) ul.append(el('li', 'hint', L.pend.length ? 'Esta é a última parada.' : 'Nada pendente.'));
+  const bad = S.stops.filter(s => s.st === 'pending' && s.lat == null);
+  bad.forEach(s => { const li = el('li', 'item bad'); li.append(el('div', 'num', '?'), el('div', 'addr', s.addr), el('div', 'meta', 'Fora da rota: endereço não encontrado. Corrija na aba Planejar.')); ul.append(li); });
+
+  // concluídas
+  const dl = $('#doneList'); dl.replaceChildren(); $('#doneCnt').textContent = L.done.length;
+  [...L.done].reverse().forEach(s => {
+    const li = el('li', 'item ' + s.st);
+    li.append(el('div', 'num', s.n || '•'), el('div', 'addr', s.addr), el('div', 'meta', (s.st === 'done' ? 'Entregue' : 'Não entregue: ' + s.reason) + ' às ' + hhmm(s.at)));
+    const a = el('div', 'acts'); a.append(btn('Desfazer', () => undo(s)), btn(s.photo ? '📷 Trocar foto' : '📷 Foto', () => addPhoto(s)));
+    if (s.photo) { const img = el('img', 'thumb'); img.alt = 'Comprovante'; getPhoto(s.id).then(b => { if (b) img.src = URL.createObjectURL(b); }); a.prepend(img); }
+    li.append(a); dl.append(li);
+  });
+
+  // ordem de carga
+  $('#loadCard').hidden = !showLoad;
+  if (showLoad) { const tb = $('#loadTable'); tb.replaceChildren(); const arr = L.all.filter(s => s.n).sort((a, b) => a.n - b.n);
+    arr.forEach((s, i) => { const tr = el('tr'); tr.append(el('td', null, '#' + s.n), el('td', null, s.addr), el('td', null, loadSpot(i, arr.length))); tb.append(tr); }); }
+
+  drawMap(L);
+}
+$('#loadBtn').onclick = () => { showLoad = !showLoad; renderRoute(); };
+function move(id, delta) {
+  const o = S.route.order, pendIds = o.filter(x => byId(x) && byId(x).st === 'pending');
+  const i = pendIds.indexOf(id), j = Math.max(0, Math.min(pendIds.length - 1, i + delta)); if (i === j) return;
+  pendIds.splice(i, 1); pendIds.splice(j, 0, id);
+  S.route.order = [...o.filter(x => !pendIds.includes(x)), ...pendIds]; save(); renderRoute();
+}
+function drawMap(L) {
+  if (!window.L) { $('#map').textContent = 'Mapa indisponível sem internet.'; return; }
+  const sig = JSON.stringify([L.pend.map(s => [s.id, s.lat, s.lng]), L.done.map(s => s.id), S.route.origin]);
+  if (map && sig === drawMap.sig) return; drawMap.sig = sig;
+  if (!map) { map = window.L.map('map'); window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map); }
+  setTimeout(() => map.invalidateSize(), 50);
+  if (layer) layer.remove(); layer = window.L.layerGroup().addTo(map);
+  const icon = (t, c) => window.L.divIcon({ className: 'pin ' + (c || ''), html: String(t), iconSize: [22, 22] });
+  const o = S.route.origin; window.L.marker([o.lat, o.lng], { icon: icon('S', 'start') }).addTo(layer);
+  const seq = [o];
+  L.done.forEach(s => window.L.marker([s.lat, s.lng], { icon: icon('✓', 'ok') }).addTo(layer));
+  L.pend.forEach(s => { seq.push(s);
+    const mk = window.L.marker([s.lat, s.lng], { icon: icon(s.n), draggable: true }).bindPopup(el('div', null, '#' + s.n + ' ' + s.addr)).addTo(layer);
+    mk.on('dragend', () => { const p = mk.getLatLng(); s.lat = p.lat; s.lng = p.lng; s.note = (s.note ? s.note + ' · ' : '') + 'posição ajustada'; save(); status('#routeStatus', 'Posição de #' + s.n + ' ajustada. Toque em Reotimizar daqui para recalcular.'); }); });
+  if (S.route.round) seq.push(o);
+  const line = window.L.polyline(seq.map(p => [p.lat, p.lng]), { color: getComputedStyle(document.documentElement).getPropertyValue('--accent').trim(), weight: 3 }).addTo(layer);
+  const pts = [...seq, ...L.done]; if (pts.length > 1) map.fitBounds(window.L.latLngBounds(pts.map(p => [p.lat, p.lng])), { padding: [24, 24] }); else map.setView([o.lat, o.lng], 14);
+}
+
+/* ---------- ganhos ---------- */
+function money() {
+  const fin = S.stops.filter(s => s.st !== 'pending');
+  const done = fin.filter(s => s.st === 'done').length, fail = fin.filter(s => s.st === 'failed').length;
+  const km = fin.reduce((a, s) => a + (s.km || 0), 0) + num(S.set.extraKm);
+  const gross = (num(S.set.routePay) > 0 ? num(S.set.routePay) : done * num(S.set.perPkg)) + num(S.set.fixed);
+  const fuel = num(S.set.kmL) > 0 ? km / num(S.set.kmL) * num(S.set.fuel) : 0;
+  const wear = km * wearPerKm().total;
+  const cost = fuel + wear + num(S.set.other), net = gross - cost;
+  const t0 = S.day?.start, t1 = fin.length ? Math.max(...fin.map(s => s.at)) : null;
+  const hours = t0 && t1 ? (t1 - t0) / 3600e3 : 0;
+  return { done, fail, km, gross, fuel, wear, cost, net, hours, start: t0, end: t1 };
+}
+function summaryText(m) {
+  return 'Rota Certa · ' + new Date().toLocaleDateString('pt-BR') + '\n' +
+    'Entregues: ' + m.done + ' · Não entregues: ' + m.fail + '\n' +
+    'Km rodados: ' + km1(m.km) + (m.hours ? ' · Horas: ' + km1(m.hours) : '') + '\n' +
+    'Bruto: ' + brl(m.gross) + '\nCombustível: ' + brl(m.fuel) + ' · Desgaste do carro: ' + brl(m.wear) + ' · Outros: ' + brl(num(S.set.other)) + '\n' +
+    'Lucro: ' + brl(m.net) + (m.hours ? ' (' + brl(m.net / m.hours) + '/h)' : '');
+}
+function renderMoney() {
+  const m = money();
+  $('#mGross').textContent = brl(m.gross); $('#mCost').textContent = brl(m.cost);
+  $('#mNet').textContent = brl(m.net); $('#mNet').className = m.net < 0 ? 'neg' : '';
+  $('#mBreak').textContent = 'Gastos = combustível ' + brl(m.fuel) + ' + desgaste do carro ' + brl(m.wear) + ' + outros ' + brl(num(S.set.other)) +
+    (num(S.set.routePay) > 0 ? ' · Bruto pelo valor fechado da rota (' + brl(num(S.set.routePay)) + ')' : '') + (wearPerKm().total ? '' : ' · Configure o desgaste na aba Carro.');
+  $('#mDone').textContent = m.done; $('#mFail').textContent = m.fail; $('#mKm').textContent = km1(m.km);
+  $('#mHours').textContent = m.hours ? dur(m.hours * 3600) : '–';
+  $('#mPerHour').textContent = m.hours > .05 ? brl(m.net / m.hours) : '–';
+  $('#mPerKm').textContent = m.km > .1 ? brl(m.net / m.km) : '–';
+  $('#waBtn').href = 'https://wa.me/?text=' + encodeURIComponent(summaryText(m));
+  const tb = $('#histTable'); tb.replaceChildren();
+  S.hist.slice().reverse().forEach(h => { const tr = el('tr'); tr.append(el('td', null, h.date), el('td', 'r', h.done), el('td', 'r', km1(h.km)), el('td', 'r ' + (h.net < 0 ? 'neg' : ''), brl(h.net))); tb.append(tr); });
+  if (!S.hist.length) { const tr = el('tr'); const td = el('td', 'hint', 'Os dias encerrados aparecem aqui.'); td.colSpan = 4; tr.append(td); tb.append(tr); }
+  const now = Date.now(), wk = S.hist.filter(h => now - h.ts < 7 * 864e5), mo = S.hist.filter(h => now - h.ts < 30 * 864e5);
+  const sum = (a, k) => a.reduce((x, h) => x + h[k], 0);
+  const hs = $('#histSum'); hs.replaceChildren();
+  [['Lucro 7 dias', brl(sum(wk, 'net'))], ['Lucro 30 dias', brl(sum(mo, 'net'))], ['Entregas 30 dias', sum(mo, 'done')]].forEach(([l, v]) => { const d = el('div'); d.append(el('b', null, v), el('span', null, l)); hs.append(d); });
+}
+$('#copyBtn').onclick = () => { const t = summaryText(money());
+  navigator.clipboard.writeText(t).then(() => status('#moneyStatus', 'Resumo copiado.'), () => status('#moneyStatus', t)); };
+$('#csvBtn').onclick = () => {
+  const q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+  const rows = [['Pacote', 'Endereço', 'Situação', 'Motivo', 'Horário', 'Km', 'Telefone', 'Observação', 'Foto', 'Tentativas']];
+  S.stops.slice().sort((a, b) => (a.n || 999) - (b.n || 999)).forEach(s => rows.push([s.n || '', s.addr, s.st === 'done' ? 'Entregue' : s.st === 'failed' ? 'Não entregue' : 'Pendente', s.reason, s.at ? hhmm(s.at) : '', s.km ? km1(s.km) : '', s.phone, s.note, s.photo ? 'sim' : '', s.tries || 1]));
+  const blob = new Blob(['﻿' + rows.map(r => r.map(q).join(';')).join('\n')], { type: 'text/csv' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'entregas-' + new Date().toISOString().slice(0, 10) + '.csv'; a.click();
+};
+let closeArm = 0;
+$('#closeDay').onclick = () => {
+  const m = money();
+  if (!m.done && !m.fail) { status('#moneyStatus', 'Nenhuma entrega concluída hoje ainda.', true); return; }
+  if (Date.now() - closeArm > 4000) { closeArm = Date.now(); status('#moneyStatus', 'Toque de novo para salvar o dia no histórico e limpar as paradas concluídas. Baixe o relatório antes se quiser guardar.', true); return; }
+  S.hist.push({ ts: Date.now(), date: new Date().toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }), done: m.done, fail: m.fail, km: m.km, gross: m.gross, cost: m.cost, net: m.net, hours: m.hours });
+  S.hist = S.hist.slice(-120);
+  S.stops = S.stops.filter(s => s.st === 'pending'); S.stops.forEach(s => { delete s.n; if (s.prio0 != null) s.prio = s.prio0; delete s.prio0; delete s.tries; });
+  if (S.set.odo !== '') { S.set.odo = String(Math.round(num(S.set.odo) + m.km)); $('#odo').value = S.set.odo; }
+  S.route = null; S.day = null; S.set.other = ''; S.set.extraKm = ''; S.set.routePay = ''; $('#other').value = ''; $('#extraKm').value = ''; $('#routePay').value = '';
+  renderAlerts(); renderSim();
+  clearPhotos(); save(); renderMoney(); status('#moneyStatus', 'Dia encerrado e salvo no histórico.');
+};
+
+/* ---------- carro ---------- */
+function wearPerKm() {
+  const per = (a, b) => num(b) > 0 ? num(a) / num(b) : 0, ky = num(S.set.kmYear);
+  const p = { oil: per(S.set.oilR, S.set.oilKm), tire: per(S.set.tireR, S.set.tireKm),
+    maint: ky > 0 ? num(S.set.maintYear) / ky : 0, dep: ky > 0 ? num(S.set.carVal) * num(S.set.depPct) / 100 / ky : 0, fixed: ky > 0 ? num(S.set.fixedYear) / ky : 0 };
+  p.total = p.oil + p.tire + p.maint + p.dep + p.fixed; return p;
+}
+const cents = v => 'R$ ' + v.toFixed(2).replace('.', ',');
+function renderCarCost() {
+  const w = wearPerKm(), fuel = num(S.set.kmL) > 0 ? num(S.set.fuel) / num(S.set.kmL) : 0, o = $('#costOut'); o.replaceChildren();
+  const big = el('div'); big.append(el('div', 'big-num', cents(fuel + w.total) + ' por km'), el('span', 'hint', 'combustível ' + cents(fuel) + ' + desgaste ' + cents(w.total)));
+  o.append(big);
+  const tb = el('table'), body = el('tbody');
+  [['Combustível', fuel], ['Óleo', w.oil], ['Pneus', w.tire], ['Revisões e consertos', w.maint], ['Desvalorização', w.dep], ['Seguro, IPVA, licenciamento', w.fixed]].forEach(([l, v]) => {
+    const tr = el('tr'); tr.append(el('td', null, l), el('td', 'r', cents(v) + '/km')); body.append(tr); });
+  tb.append(body); const tw = el('div', 'tablewrap'); tw.append(tb); o.append(tw);
+  const avg = S.hist.length ? S.hist.slice(-10).reduce((a, h) => a + h.km, 0) / Math.min(10, S.hist.length) : 100;
+  o.append(el('p', 'hint', 'Num dia de ' + Math.round(avg) + ' km' + (S.hist.length ? ' (sua média)' : '') + ', o carro custa ' + brl(avg * (fuel + w.total)) + '. Desse valor, ' + brl(avg * w.total) + ' não sai na hora, mas aparece depois na oficina e na hora de vender o carro.'));
+  if ((num(S.set.maintYear) || num(S.set.carVal) || num(S.set.fixedYear)) && !num(S.set.kmYear)) o.append(el('p', 'status err', 'Preencha os km por ano para entrar revisão, desvalorização e seguro na conta.'));
+  if (!num(S.set.kmL)) o.append(el('p', 'status err', 'Preencha o consumo do carro (km/l) na aba Ganhos.'));
+}
+function maintState(m) {
+  const odo = num(S.set.odo); if (S.set.odo === '' || m.last === '' || m.last == null) return { txt: 'Informe o km da última vez', cls: '' };
+  const left = num(m.last) + num(m.every) - odo;
+  return left <= 0 ? { txt: 'Atrasado ' + Math.round(-left).toLocaleString('pt-BR') + ' km', cls: 'late', left } :
+    left <= 500 ? { txt: 'Faltam ' + Math.round(left).toLocaleString('pt-BR') + ' km', cls: 'warn', left } : { txt: 'Faltam ' + Math.round(left).toLocaleString('pt-BR') + ' km', cls: '', left };
+}
+function renderMaint() {
+  const ul = $('#maintList'); ul.replaceChildren();
+  S.maint.forEach(m => {
+    const st = maintState(m), li = el('li', 'item');
+    li.append(el('div', 'num', '🔧'), el('div', 'addr', m.name));
+    const meta = el('div', 'meta'); meta.append(el('span', 'chip ' + st.cls, st.txt)); li.append(meta);
+    const a = el('div', 'acts');
+    const mk = (lab, key) => { const w = el('label', 'meta'); w.textContent = lab + ' '; const i = el('input', 'mini'); i.type = 'number'; i.inputMode = 'numeric'; i.value = m[key];
+      i.onchange = () => { m[key] = i.value === '' ? '' : num(i.value); save(); renderMaint(); renderAlerts(); }; w.append(i); return w; };
+    a.append(mk('a cada', 'every'), mk('feito no km', 'last'),
+      btn('Fiz hoje', () => { if (S.set.odo === '') { $('#odo').focus(); $('#odo').placeholder = 'Preencha o km do painel primeiro'; return; } m.last = num(S.set.odo); save(); renderMaint(); renderAlerts(); }, 'sm primary'),
+      btn('Remover', () => { S.maint = S.maint.filter(x => x !== m); save(); renderMaint(); renderAlerts(); }, 'sm danger'));
+    li.append(a); ul.append(li);
+  });
+}
+$('#addMaint').onclick = () => { const n = $('#newMaintName').value.trim(), k = num($('#newMaintKm').value); if (!n || !k) return;
+  S.maint.push({ id: uid(), name: n, every: k, last: '' }); $('#newMaintName').value = ''; $('#newMaintKm').value = ''; save(); renderMaint(); };
+function renderAlerts() {
+  const due = S.maint.map(m => [m, maintState(m)]).filter(([, s]) => s.cls);
+  const b = $('#alertBar'); b.hidden = !due.length; b.replaceChildren();
+  if (due.length) { b.append(el('b', null, '🔧 Manutenção chegando')); due.forEach(([m, s]) => b.append(el('span', 'meta', m.name + ': ' + s.txt.toLowerCase()))); }
+}
+$('#alertBar').onclick = () => showTab('car');
+function renderCar() { renderCarCost(); renderMaint(); }
+
+/* ---------- instalar como app ---------- */
+let installEvt;
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; $('#installBtn').hidden = false; });
+$('#installBtn').onclick = async () => { if (!installEvt) return; installEvt.prompt(); await installEvt.userChoice; installEvt = null; $('#installBtn').hidden = true; };
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+
+/* ---------- início ---------- */
+renderPlan(); renderAlerts(); renderSim();
+if (S.route && S.stops.some(s => s.st === 'pending')) showTab('route');
+setInterval(() => { if (!$('#tab-route').hidden && !document.hidden) renderRoute(); }, 60000);
+</script>
+</body>
+</html>
