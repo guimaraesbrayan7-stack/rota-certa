@@ -209,6 +209,41 @@ details summary{cursor:pointer;font:600 15px var(--display);padding:8px 0}
 .recv{display:flex;flex-direction:column;gap:8px;padding:10px;border-radius:14px;background:var(--soft)}
 .ntf{display:grid;grid-template-columns:1fr auto;gap:4px 10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
 .ntf .addr{font-size:14px}
+/* modo carro: uma tela só, número gigante e dois botões grandes */
+.drive{position:fixed;inset:0;z-index:1500;background:var(--bg);display:flex;
+  padding:calc(env(safe-area-inset-top,0px) + 12px) max(16px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 14px) max(16px,env(safe-area-inset-left,0px));
+  background-image:radial-gradient(700px 420px at 50% -10%, color-mix(in srgb,var(--accent) 14%,transparent), transparent 70%)}
+.drive-in{flex:1;display:flex;flex-direction:column;gap:14px;max-width:720px;width:100%;margin:0 auto;min-height:0}
+.d-top{display:flex;align-items:center;gap:10px}
+.d-top .chip{font-size:14px;padding:6px 12px}
+.d-main{flex:1;display:flex;flex-direction:column;gap:10px;min-height:0;overflow:auto;animation:rise .3s ease both}
+.d-main>:first-child{margin-top:auto}
+.d-main>:last-child{margin-bottom:auto}
+.d-state{font:700 13px var(--font);letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.drive.arrived .d-state{color:var(--accent)}
+.d-pk{font:800 clamp(72px,26vw,150px)/.92 var(--display);letter-spacing:-.05em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;
+  background:linear-gradient(135deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.d-spot{font:600 18px var(--display);color:var(--fg)}
+.d-addr{font:600 clamp(20px,5.6vw,28px)/1.22 var(--display);overflow-wrap:anywhere;letter-spacing:-.01em}
+.d-meta{font-size:16px;color:var(--muted);font-variant-numeric:tabular-nums}
+.d-ctl{display:flex;flex-direction:column;gap:10px}
+.d-btns{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.d-btns button{min-height:112px;font:700 21px/1.15 var(--display);border-radius:26px;flex-direction:column;gap:6px}
+.d-btns button .ic{font-size:34px;line-height:1}
+.d-btns button.danger{border:2px solid color-mix(in srgb,var(--bad) 55%,transparent);background:color-mix(in srgb,var(--bad) 10%,var(--surface))}
+.d-sec{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.d-sec>*{min-height:58px;font-size:15px;border-radius:18px}
+.d-reasons{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.d-reasons button{min-height:72px;font:600 16px/1.2 var(--font);border-radius:20px}
+.d-reasons .wide{grid-column:1/-1}
+@media (orientation:landscape) and (max-height:520px){
+  .drive-in{display:grid;grid-template-columns:1.25fr 1fr;grid-template-rows:auto 1fr;column-gap:18px}
+  .d-top{grid-column:1/-1}
+  .d-ctl{justify-content:center}
+  .d-btns button{min-height:84px}
+  .d-pk{font-size:clamp(52px,12vw,96px)}
+  .d-addr{font-size:20px}
+}
 .tools button{flex-direction:column;gap:4px;padding:11px 4px;font-size:11.5px;border-radius:16px;background:var(--surface);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
 .tools .ti{font-size:20px;line-height:1}
 button.retry{border-color:color-mix(in srgb,var(--accent) 50%,transparent);color:var(--accent)}
@@ -326,6 +361,7 @@ button.retry{border-color:color-mix(in srgb,var(--accent) 50%,transparent);color
         <div><label for="arriveM">Aviso de chegada</label><select id="arriveM"><option value="0">Desligado</option><option value="50">A 50 m</option><option value="80">A 80 m</option><option value="150">A 150 m</option></select></div>
         <div><label for="speak">Falar em voz alta</label><select id="speak"><option value="1">Ligado</option><option value="">Desligado</option></select></div>
         <div><label for="askRecv">Perguntar quem recebeu</label><select id="askRecv"><option value="1">Sim</option><option value="">Não</option></select></div>
+        <div><label for="carAuto">Modo carro ao sair</label><select id="carAuto"><option value="1">Entrar sozinho</option><option value="">Só quando eu tocar</option></select></div>
         <div><label for="svc">Minutos em cada parada</label><input id="svc" type="number" min="0" max="30" inputmode="numeric"></div>
       </div>
     </div>
@@ -375,7 +411,7 @@ button.retry{border-color:color-mix(in srgb,var(--accent) 50%,transparent);color
         <button id="revBtn" type="button"><span class="ti">⇅</span>Inverter</button>
         <button id="sosBtn" type="button"><span class="ti">🛡️</span>Localização</button>
         <button id="notifyBtn" type="button"><span class="ti">📣</span>Avisar</button>
-        <button id="prefsTool" type="button"><span class="ti">⚙️</span>Ajustes</button>
+        <button id="driveBtn" type="button"><span class="ti">🚗</span>Modo carro</button>
       </div>
       <div id="quickCard" class="card" hidden>
         <h2>Adicionar parada no meio da rota</h2>
@@ -505,6 +541,7 @@ button.retry{border-color:color-mix(in srgb,var(--accent) 50%,transparent);color
   </section>
 </div>
 
+<div id="drive" class="drive" role="dialog" aria-modal="true" aria-label="Modo carro" hidden><div class="drive-in" id="driveIn"></div></div>
 <div id="sheet" class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" hidden><div class="sheet-in" id="sheetIn"></div></div>
 
 <nav class="tabs" role="tablist">
@@ -537,7 +574,7 @@ function hav(a, b) { const R = 6371, r = x => x * Math.PI / 180, dLa = r(b.lat -
 
 /* ---------- estado ---------- */
 const DEF = { set: { start: '', city: '', depart: '', svc: '2', round: false, perPkg: '', fixed: '', kmL: '10', fuel: '6.00', other: '', extraKm: '',
-    routePay: '', goalHour: '', autoNav: 'waze', walkM: '200', arriveM: '80', theme: '', endMode: '', endAddr: '', safeContact: '', speak: '1', askRecv: '1', goalDay: '', msgTpl: '', odo: '', oilR: '', oilKm: '', tireR: '', tireKm: '', carVal: '', depPct: '', maintYear: '', fixedYear: '', kmYear: '' },
+    routePay: '', goalHour: '', autoNav: 'waze', walkM: '200', arriveM: '80', theme: '', endMode: '', endAddr: '', safeContact: '', speak: '1', carAuto: '1', askRecv: '1', goalDay: '', msgTpl: '', odo: '', oilR: '', oilKm: '', tireR: '', tireKm: '', carVal: '', depPct: '', maintYear: '', fixedYear: '', kmYear: '' },
   startCoord: null, endCoord: null, stops: [], route: null, day: null, hist: [], geo: {}, fuel: [], risk: [], memo: [], lastBackup: 0,
   maint: [ { id: 'oleo', name: 'Troca de óleo e filtro', every: 5000, last: '' }, { id: 'rodizio', name: 'Rodízio e alinhamento', every: 10000, last: '' },
     { id: 'ar', name: 'Filtro de ar', every: 10000, last: '' }, { id: 'freio', name: 'Pastilhas de freio', every: 20000, last: '' }, { id: 'correia', name: 'Correia dentada', every: 50000, last: '' } ] };
@@ -582,7 +619,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && !$
 document.querySelectorAll('nav.tabs button').forEach(b => b.onclick = () => showTab(b.dataset.tab));
 
 /* ---------- campos de configuração ---------- */
-['start', 'city', 'depart', 'svc', 'perPkg', 'fixed', 'kmL', 'fuel', 'other', 'extraKm', 'routePay', 'goalHour', 'autoNav', 'walkM', 'arriveM', 'speak', 'askRecv', 'goalDay',
+['start', 'city', 'depart', 'svc', 'perPkg', 'fixed', 'kmL', 'fuel', 'other', 'extraKm', 'routePay', 'goalHour', 'autoNav', 'walkM', 'arriveM', 'speak', 'askRecv', 'goalDay', 'carAuto',
  'odo', 'oilR', 'oilKm', 'tireR', 'tireKm', 'carVal', 'depPct', 'maintYear', 'fixedYear', 'kmYear'].forEach(k => {
   const i = $('#' + k); i.value = S.set[k];
   i.addEventListener('input', () => { S.set[k] = i.value; if (k === 'start') S.startCoord = null; save();
@@ -1023,7 +1060,7 @@ async function addPhoto(s) {
 let map, layer, failFor = null, showLoad = false, noteFor = null;
 function renderRoute() {
   const L = live();
-  $('#routeEmpty').hidden = !!L; $('#routeBody').hidden = !L; if (!L) return;
+  $('#routeEmpty').hidden = !!L; $('#routeBody').hidden = !L; if (!L) { if (driveOn) setDrive(false); return; }
   const total = L.all.length, nd = L.done.length;
   $('#progTxt').textContent = nd + ' de ' + total + ' entregas · faltam ' + L.pend.length;
   $('#ringTxt').textContent = nd + '/' + total; $('#ringFg').style.strokeDashoffset = 213.6 * (1 - (total ? nd / total : 0));
@@ -1113,6 +1150,7 @@ function renderRoute() {
     arr.forEach((s, i) => { const tr = el('tr'); tr.append(el('td', null, '#' + s.n), el('td', null, s.addr), el('td', null, loadSpot(i, arr.length))); tb.append(tr); }); }
 
   drawMap(L);
+  if (driveOn) renderDrive(L);
 }
 $('#loadBtn').onclick = () => { showLoad = !showLoad; renderRoute(); };
 function move(id, delta) {
@@ -1233,7 +1271,8 @@ function onPos(p) {
   const d = hav(lastPos, nx);
   if (d <= Rk + Math.min(acc, 40) / 1000) {
     if (arrived !== nx.id) { arrived = nx.id; if (!nx.arr) { nx.arr = Date.now(); save(); }
-      if (!dismissed[nx.id] && $('#sheet').hidden) { showArrive(grp); beep(); } }
+      if (driveOn) { driveArr = nx.id; renderDrive(L); beep(); speak(arriveText(grp)); }
+      else if (!dismissed[nx.id] && $('#sheet').hidden) { showArrive(grp); beep(); } }
   }
 }
 function closeSheet() { $('#sheet').hidden = true; $('#sheetIn').replaceChildren(); }
@@ -1264,6 +1303,55 @@ function showLeft(s, L) {
   beep();
 }
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#sheet').hidden) closeSheet(); });
+
+/* ---------- modo carro ---------- */
+let driveOn = false, driveArr = null, driveFail = false;
+function arriveText(grp) { const nx = grp[0]; return 'Você chegou. ' + (grp.length > 1 ? grp.length + ' pacotes: ' : 'Pacote ') + grp.map(s => s.n).join(', ') + ', ' + spotOf(nx) + '.' + (nx.note ? ' Atenção: ' + nx.note + '.' : ''); }
+function setDrive(on) {
+  driveOn = !!on; S.driveOn = driveOn; driveFail = false; save();
+  $('#drive').hidden = !driveOn; document.documentElement.style.overflow = driveOn ? 'hidden' : '';
+  if (driveOn) { keepAwake(); renderDrive(); } else renderRoute();
+}
+$('#driveBtn').onclick = () => setDrive(true);
+function tap() { try { navigator.vibrate && navigator.vibrate(15); } catch (e) {} }
+function renderDrive(L) {
+  if (!driveOn) return; L = L || live(); const box = $('#driveIn'), D = $('#drive'); box.replaceChildren();
+  if (!L) { setDrive(false); return; }
+  const m = money(), grp = headGroup(L), nx = grp[0];
+  const top = el('div', 'd-top'); top.append(el('span', 'chip', L.done.length + '/' + L.all.length), el('span', 'chip', brl(m.net)), el('span', 'grow'));
+  top.append(btn('Sair ✕', () => { tap(); setDrive(false); }, 'sm'));
+  box.append(top);
+  if (!nx) { D.classList.remove('arrived');
+    const mn = el('div', 'd-main'); mn.append(el('div', 'd-state', 'Rota concluída'), el('div', 'd-pk', '🎉'), el('div', 'd-addr', 'Todas as paradas feitas'), el('div', 'd-meta', 'Lucro do dia até agora: ' + brl(m.net)));
+    const c = el('div', 'd-ctl'); c.append(btn('Sair do modo carro', () => setDrive(false), 'primary big')); box.append(mn, c); return; }
+  const e = L.eta[nx.id], here = driveArr === nx.id; D.classList.toggle('arrived', here);
+  const mn = el('div', 'd-main');
+  mn.append(el('div', 'd-state', here ? '📍 Você chegou' : e.walk ? '🚶 Próxima a pé' : 'Próxima parada'), el('div', 'd-pk', grp.map(s => '#' + s.n).join(' ')));
+  if (grp.length > 1) mn.append(el('div', 'd-spot', '📦 ' + grp.length + ' pacotes neste endereço'));
+  mn.append(el('div', 'd-spot', '📦 ' + spotOf(nx).replace(/^no /, 'No ')), el('div', 'd-addr', nx.addr));
+  if (!here) mn.append(el('div', 'd-meta', 'Chega ~' + hhmm(e.t) + ' · ' + (e.walk ? 'uns ' + e.walk + ' m a pé' : km1(e.leg) + ' km')));
+  if (nx.note) mn.append(el('div', 'memo', '📝 ' + nx.note));
+  if (riskNear(nx)) mn.append(el('div', 'walk risk', '⚠️ Área marcada como de risco'));
+  box.append(mn);
+  const c = el('div', 'd-ctl');
+  if (driveFail) {
+    const r = el('div', 'd-reasons'), done = () => { driveFail = false; driveArr = null; };
+    r.append(btn('⏰ Ausente: tentar no fim da rota', () => { tap(); done(); retryLater(grp); goNext(grp); }, 'primary wide'));
+    ['Cliente ausente', 'Endereço não encontrado', 'Recusou', 'Local fechado', 'Área de risco', 'Outro'].forEach(w => r.append(btn(w, () => { tap(); done(); if (w === 'Área de risco') grp.forEach(addRisk); finishMany(grp, 'failed', w); goNext(grp); })));
+    r.append(btn('Voltar', () => { driveFail = false; renderDrive(); }, 'wide'));
+    c.append(el('div', 'd-state', 'Por que não entregou?'), r); box.append(c); return;
+  }
+  if (S.set.askRecv) c.append(recvUI(() => renderDrive()));
+  const b = el('div', 'd-btns');
+  const ok = el('button', 'primary'); ok.type = 'button'; ok.append(el('span', 'ic', '✓'), document.createTextNode(grp.length > 1 ? 'Entregar ' + grp.length : 'Entregue'));
+  ok.onclick = () => { tap(); driveArr = null; finishMany(grp, 'done'); goNext(grp); };
+  const no = el('button', 'danger'); no.type = 'button'; no.append(el('span', 'ic', '✗'), document.createTextNode('Não entregue'));
+  no.onclick = () => { tap(); driveFail = true; renderDrive(); };
+  b.append(ok, no);
+  const sec = el('div', 'd-sec'); sec.append(link('🧭 Waze', navW(nx), ''), btn(nx.photo ? '📷 Trocar' : '📷 Foto', () => addPhoto(nx), ''));
+  if (nx.phone) sec.append(link('📞 Ligar', 'tel:+' + phoneDigits(nx.phone), '')); else sec.append(btn('📋 Lista', () => setDrive(false), ''));
+  c.append(b, sec); box.append(c);
+}
 
 /* ---------- hoje ---------- */
 function renderTodayMoney() {
@@ -1316,7 +1404,7 @@ function showNotify() {
 $('#notifyBtn').onclick = showNotify;
 
 /* ---------- preferências ---------- */
-$('#prefsBtn').onclick = $('#prefsTop').onclick = $('#prefsTool').onclick = () => showTab('prefs');
+$('#prefsBtn').onclick = $('#prefsTop').onclick = () => showTab('prefs');
 $('#prefsBack').onclick = () => showTab(lastTab || 'plan');
 $('#msgTpl').value = S.set.msgTpl || MSG_DEF;
 $('#msgTpl').addEventListener('input', () => { S.set.msgTpl = $('#msgTpl').value.trim() === MSG_DEF ? '' : $('#msgTpl').value; save(); });
@@ -1345,9 +1433,9 @@ function renderCheck(L) {
   const miss = all.filter(s => !R.loaded[s.id]);
   const go = btn(miss.length ? 'Sair mesmo assim' : '✓ Tudo certo, sair', () => {
     if (miss.length && Date.now() - leaveArm > 6000) { leaveArm = Date.now(); status('#routeStatus', 'Faltam conferir: #' + miss.map(s => s.n).join(', #') + '. Toque de novo para sair mesmo assim.', true); return; }
-    R.checked = true; save(); renderRoute(); status('#routeStatus', 'Boa! Rota liberada.'); const nx = live().pend[0]; if (nx) sayNext(nx, live(), true);
+    R.checked = true; save(); renderRoute(); status('#routeStatus', 'Boa! Rota liberada.'); const nx = live().pend[0]; if (nx) sayNext(nx, live(), true); if (S.set.carAuto) setDrive(true);
   }, miss.length ? 'big' : 'primary big');
-  const skip = btn('Pular conferência', () => { R.checked = true; save(); renderRoute(); }, 'sm'); skip.style.alignSelf = 'flex-start';
+  const skip = btn('Pular conferência', () => { R.checked = true; save(); renderRoute(); if (S.set.carAuto) setDrive(true); }, 'sm'); skip.style.alignSelf = 'flex-start';
   const withPhone = all.filter(s => s.phone).length;
   c.append(prog, bar, pk, el('span', 'lbl', 'Checklist'), ck);
   if (withPhone) c.append(btn('📣 Avisar os clientes (' + withPhone + ' com telefone)', showNotify, ''));
@@ -1613,6 +1701,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) naviga
 
 /* ---------- início ---------- */
 renderPlan(); renderAlerts(); renderSim();
+if (S.driveOn) { const L0 = live(); if (L0 && S.route.checked && L0.pend.length) { showTab('route'); setDrive(true); } else S.driveOn = false; }
 if (S.route && S.stops.some(s => s.st === 'pending')) showTab('route');
 setInterval(() => { if (!$('#tab-route').hidden && !document.hidden) renderRoute(); }, 60000);
 </script>
