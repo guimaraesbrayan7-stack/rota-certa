@@ -174,6 +174,13 @@ details summary{cursor:pointer;font:600 15px var(--display);padding:8px 0}
 .mini{width:110px;padding:8px 10px;font-size:14px}
 .full{grid-column:1/-1}
 .walk{background:color-mix(in srgb,var(--accent2) 12%,transparent);border:1px solid color-mix(in srgb,var(--accent2) 30%,transparent);border-radius:14px;padding:12px;font-weight:600}
+.walk.risk{background:color-mix(in srgb,var(--bad) 12%,transparent);border-color:color-mix(in srgb,var(--bad) 40%,transparent);color:var(--bad)}
+.ocr-item{display:grid;grid-template-columns:28px 1fr;gap:8px;align-items:start}
+.ocr-item textarea{min-height:64px;font-size:15px}
+#findList:empty{display:none}
+.tools{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.tools button{flex-direction:column;gap:4px;padding:12px 6px;font-size:12.5px;border-radius:16px;background:var(--surface);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.tools .ti{font-size:20px;line-height:1}
 button.retry{border-color:color-mix(in srgb,var(--accent) 50%,transparent);color:var(--accent)}
 
 /* folha de chegada */
@@ -230,7 +237,10 @@ button.retry{border-color:color-mix(in srgb,var(--accent) 50%,transparent);color
         <div><label for="depart">Hora de saída</label><input id="depart" type="time"></div>
         <div><label for="svc">Minutos por parada</label><input id="svc" type="number" min="0" max="30" inputmode="numeric"></div>
       </div>
-      <label class="chk"><input type="checkbox" id="round"> Voltar ao ponto de partida no final</label>
+      <div class="grid2">
+        <div><label for="endMode">Terminar a rota</label><select id="endMode"><option value="">Na última entrega</option><option value="start">No ponto de partida</option><option value="addr">Em outro endereço</option></select></div>
+        <div id="endAddrBox"><label for="endAddr">Endereço final</label><input id="endAddr" placeholder="Ex.: minha casa"></div>
+      </div>
       <div class="grid2">
         <div><label for="autoNav">Depois de entregar, abrir</label><select id="autoNav"><option value="waze">Waze</option><option value="gmaps">Google Maps</option><option value="">Nada</option></select></div>
         <div><label for="walkM">Fazer a pé até</label><select id="walkM"><option value="0">Desligado</option><option value="100">100 m</option><option value="200">200 m</option><option value="300">300 m</option></select></div>
@@ -246,15 +256,17 @@ button.retry{border-color:color-mix(in srgb,var(--accent) 50%,transparent);color
         <button id="micBtn" type="button" title="Ditar endereço">🎤 Falar</button>
       </div>
       <div class="row">
-        <button id="camBtn" class="grow" type="button">📷 Ler etiqueta</button>
-        <button id="fileBtn" class="grow" type="button">📄 Importar planilha</button>
+        <button id="camBtn" class="grow" type="button">📷 Etiqueta</button>
+        <button id="galBtn" class="grow" type="button">🖼️ Várias fotos</button>
+        <button id="fileBtn" class="grow" type="button">📄 Planilha</button>
       </div>
       <input id="camInput" type="file" accept="image/*" capture="environment" hidden>
+      <input id="galInput" type="file" accept="image/*" multiple hidden>
       <input id="fileInput" type="file" accept=".csv,.txt,text/csv,text/plain" hidden>
       <div id="ocrBox" class="card" style="background:var(--soft)" hidden>
-        <span class="lbl">Endereço lido da etiqueta (confira)</span>
-        <textarea id="ocrText" style="min-height:80px"></textarea>
-        <div class="row"><button id="ocrAdd" class="primary grow" type="button">Adicionar</button><button id="ocrMore" type="button">📷 Outra</button><button id="ocrCancel" type="button">Fechar</button></div>
+        <span class="lbl" id="ocrTitle">Endereços lidos (confira antes de adicionar)</span>
+        <div id="ocrList" class="wrap" style="gap:10px"></div>
+        <div class="row"><button id="ocrAdd" class="primary grow" type="button">Adicionar marcados</button><button id="ocrMore" type="button">📷 Outra</button><button id="ocrCancel" type="button">Fechar</button></div>
       </div>
       <p class="status" id="addStatus"></p>
     </div>
@@ -297,9 +309,18 @@ button.retry{border-color:color-mix(in srgb,var(--accent) 50%,transparent);color
       </div>
       <p class="hint" id="gpsBadge" role="status"></p>
       <div id="nextCard"></div>
-      <div class="row">
-        <button id="reoptBtn" class="grow" type="button">🔄 Reotimizar daqui</button>
-        <button id="loadBtn" class="grow" type="button">📦 Ordem de carga</button>
+      <div class="tools">
+        <button id="reoptBtn" type="button"><span class="ti">🔄</span>Reotimizar</button>
+        <button id="quickBtn" type="button"><span class="ti">＋</span>Parada</button>
+        <button id="findBtn" type="button"><span class="ti">🔎</span>Achar pacote</button>
+        <button id="loadBtn" type="button"><span class="ti">📦</span>Carga</button>
+        <button id="revBtn" type="button"><span class="ti">⇅</span>Inverter</button>
+        <button id="sosBtn" type="button"><span class="ti">🛡️</span>Localização</button>
+      </div>
+      <div id="quickCard" class="card" hidden>
+        <h2>Adicionar parada no meio da rota</h2>
+        <input id="quickAddr" placeholder="Endereço da nova parada">
+        <div class="row"><button id="quickAdd" class="primary grow" type="button">Encaixar na rota</button><button id="quickCancel" type="button">Cancelar</button></div>
       </div>
       <p class="status" id="routeStatus" role="status"></p>
       <div id="loadCard" class="card" hidden>
@@ -309,6 +330,8 @@ button.retry{border-color:color-mix(in srgb,var(--accent) 50%,transparent);color
       </div>
       <div id="map"></div>
       <p class="hint">Pino no lugar errado? Arraste no mapa e toque em Reotimizar.</p>
+      <input id="findPkg" type="search" placeholder="🔎 Achar pacote: número ou nome da rua" autocomplete="off">
+      <ul class="list" id="findList"></ul>
       <h2>Próximas</h2>
       <ul class="list" id="routeList"></ul>
       <details><summary>Concluídas (<span id="doneCnt">0</span>)</summary><ul class="list" id="doneList"></ul></details>
@@ -356,6 +379,13 @@ button.retry{border-color:color-mix(in srgb,var(--accent) 50%,transparent);color
       <div class="stats" id="histSum"></div>
       <div class="tablewrap"><table><thead><tr><th>Dia</th><th class="r">Entr.</th><th class="r">Km</th><th class="r">Lucro</th></tr></thead><tbody id="histTable"></tbody></table></div>
     </div>
+    <div class="card">
+      <h2>Backup dos seus dados</h2>
+      <p class="hint" id="bkInfo"></p>
+      <div class="row"><button id="bkSave" class="primary grow" type="button">💾 Salvar backup</button><button id="bkLoad" class="grow" type="button">📂 Restaurar</button></div>
+      <input id="bkFile" type="file" accept=".json,application/json" hidden>
+      <p class="status" id="bkStatus"></p>
+    </div>
   </section>
 
   <!-- ============ CARRO ============ -->
@@ -383,6 +413,28 @@ button.retry{border-color:color-mix(in srgb,var(--accent) 50%,transparent);color
       <p class="hint">Quando você encerra o dia, o app soma os km rodados. Confira com o painel de vez em quando. Os intervalos são sugestões: siga o manual do seu carro.</p>
       <ul class="list" id="maintList"></ul>
       <div class="row"><input id="newMaintName" class="grow" placeholder="Outro item (ex.: bateria)"><input id="newMaintKm" class="mini" type="number" inputmode="numeric" placeholder="a cada km"><button id="addMaint" type="button">Adicionar</button></div>
+    </div>
+    <div class="card">
+      <h2>Abastecimentos</h2>
+      <p class="hint">Registre cada vez que abastecer. Com dois tanques cheios registrados, o app calcula quantos km por litro seu carro faz de verdade e atualiza a conta sozinho.</p>
+      <div class="grid2">
+        <div><label for="fLit">Litros</label><input id="fLit" type="number" step="0.01" inputmode="decimal" placeholder="Ex.: 38,5"></div>
+        <div><label for="fVal">Valor pago R$</label><input id="fVal" type="number" step="0.01" inputmode="decimal" placeholder="Ex.: 230,00"></div>
+        <div><label for="fOdo">Km no painel</label><input id="fOdo" type="number" inputmode="numeric" placeholder="Ex.: 87450"></div>
+        <div style="justify-content:flex-end"><label class="chk"><input type="checkbox" id="fFull" checked> Encheu o tanque</label></div>
+      </div>
+      <button id="fAdd" class="primary big" type="button">⛽ Registrar abastecimento</button>
+      <p class="status" id="fStatus"></p>
+      <div id="fuelOut" class="stats"></div>
+      <div class="tablewrap"><table><thead><tr><th>Dia</th><th class="r">Litros</th><th class="r">R$</th><th class="r">Km</th><th></th></tr></thead><tbody id="fuelTable"></tbody></table></div>
+    </div>
+    <div class="card">
+      <h2>Segurança</h2>
+      <label for="safeContact">WhatsApp de alguém de confiança</label>
+      <input id="safeContact" type="tel" inputmode="tel" placeholder="Ex.: 11 91234-5678">
+      <p class="hint">Na aba Em rota, o botão 🛡️ Localização manda pra essa pessoa onde você está e qual é a próxima parada. Lugares marcados como área de risco avisam quando uma entrega cair perto deles (até 150 m).</p>
+      <span class="lbl">Áreas de risco marcadas</span>
+      <ul class="list" id="riskList"></ul>
     </div>
   </section>
 </div>
@@ -419,8 +471,8 @@ function hav(a, b) { const R = 6371, r = x => x * Math.PI / 180, dLa = r(b.lat -
 
 /* ---------- estado ---------- */
 const DEF = { set: { start: '', city: '', depart: '', svc: '2', round: false, perPkg: '', fixed: '', kmL: '10', fuel: '6.00', other: '', extraKm: '',
-    routePay: '', goalHour: '', autoNav: 'waze', walkM: '200', arriveM: '80', theme: '', odo: '', oilR: '', oilKm: '', tireR: '', tireKm: '', carVal: '', depPct: '', maintYear: '', fixedYear: '', kmYear: '' },
-  startCoord: null, stops: [], route: null, day: null, hist: [], geo: {},
+    routePay: '', goalHour: '', autoNav: 'waze', walkM: '200', arriveM: '80', theme: '', endMode: '', endAddr: '', safeContact: '', odo: '', oilR: '', oilKm: '', tireR: '', tireKm: '', carVal: '', depPct: '', maintYear: '', fixedYear: '', kmYear: '' },
+  startCoord: null, endCoord: null, stops: [], route: null, day: null, hist: [], geo: {}, fuel: [], risk: [], lastBackup: 0,
   maint: [ { id: 'oleo', name: 'Troca de óleo e filtro', every: 5000, last: '' }, { id: 'rodizio', name: 'Rodízio e alinhamento', every: 10000, last: '' },
     { id: 'ar', name: 'Filtro de ar', every: 10000, last: '' }, { id: 'freio', name: 'Pastilhas de freio', every: 20000, last: '' }, { id: 'correia', name: 'Correia dentada', every: 50000, last: '' } ] };
 let S;
@@ -454,7 +506,7 @@ function showTab(t) {
   setTimeout(syncWatch, 0);
   if (t === 'car') renderCar();
   if (t === 'route') { renderRoute(); keepAwake(); }
-  if (t === 'money') renderMoney();
+  if (t === 'money') { renderMoney(); renderBackup(); }
   if (t === 'plan') renderPlan();
   window.scrollTo(0, 0);
 }
@@ -470,7 +522,11 @@ document.querySelectorAll('nav.tabs button').forEach(b => b.onclick = () => show
     if (!$('#tab-money').hidden) renderMoney(); if (!$('#tab-car').hidden) renderCarCost(); if (k === 'odo') { renderMaint(); renderAlerts(); } if (k === 'arriveM') syncWatch();
     if (['routePay', 'goalHour', 'perPkg', 'fixed', 'kmL', 'fuel', 'walkM'].includes(k)) renderSim(); });
 });
-$('#round').checked = S.set.round; $('#round').onchange = e => { S.set.round = e.target.checked; save(); };
+if (S.set.round && !S.set.endMode) { S.set.endMode = 'start'; S.set.round = false; }
+['endMode', 'endAddr', 'safeContact'].forEach(k => { const i = $('#' + k); i.value = S.set[k] || '';
+  i.addEventListener('input', () => { S.set[k] = i.value; if (k === 'endAddr') S.endCoord = null; save(); syncEnd(); }); });
+function syncEnd() { $('#endAddrBox').hidden = S.set.endMode !== 'addr'; }
+syncEnd();
 
 $('#gps').onclick = async () => {
   status('#addStatus', 'Pegando sua localização…');
@@ -519,21 +575,38 @@ $('#fileInput').onchange = async e => {
 
 // leitura de etiqueta (OCR, roda no próprio celular)
 let tessP;
-function loadTess() { return tessP || (tessP = new Promise((res, rej) => { const s = document.createElement('script');
+function loadTess() { if (window.Tesseract) return Promise.resolve(window.Tesseract); return tessP || (tessP = new Promise((res, rej) => { const s = document.createElement('script');
   s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js'; s.onload = () => res(window.Tesseract); s.onerror = () => { tessP = null; rej(new Error('sem internet')); }; document.head.append(s); })); }
 $('#camBtn').onclick = $('#ocrMore').onclick = () => $('#camInput').click();
-$('#ocrCancel').onclick = () => $('#ocrBox').hidden = true;
-$('#ocrAdd').onclick = () => { const t = $('#ocrText').value.replace(/\n+/g, ', ').replace(/\s+/g, ' ').trim(); if (t) { addLines(t); status('#addStatus', 'Adicionado: ' + t); } $('#ocrBox').hidden = true; };
-$('#camInput').onchange = async e => {
-  const f = e.target.files[0]; if (!f) return; e.target.value = '';
-  status('#addStatus', 'Lendo a etiqueta… (a primeira vez demora, baixa o leitor de texto)');
+$('#galBtn').onclick = () => $('#galInput').click();
+$('#ocrCancel').onclick = () => { ocrItems = []; $('#ocrBox').hidden = true; };
+let ocrItems = [], ocrWorker = null, ocrBusy = false;
+function renderOcr() {
+  const box = $('#ocrList'); box.replaceChildren();
+  ocrItems.forEach(it => { const row = el('div', 'ocr-item'); const ck = el('input'); ck.type = 'checkbox'; ck.checked = it.ok; ck.setAttribute('aria-label', 'Adicionar este endereço');
+    ck.onchange = () => it.ok = ck.checked; const ta = el('textarea'); ta.value = it.text; ta.oninput = () => it.text = ta.value; row.append(ck, ta); box.append(row); });
+  $('#ocrBox').hidden = !ocrItems.length; $('#ocrTitle').textContent = ocrItems.length + ' endereço(s) lido(s). Confira antes de adicionar';
+}
+$('#ocrAdd').onclick = () => { const add = ocrItems.filter(it => it.ok && it.text.trim()).map(it => it.text.replace(/\n+/g, ', ').replace(/\s+/g, ' ').trim());
+  if (add.length) addLines(add.join('\n')); status('#addStatus', add.length + ' endereço(s) adicionado(s) das etiquetas.'); ocrItems = []; renderOcr(); };
+async function readLabels(files) {
+  if (!files.length || ocrBusy) return; ocrBusy = true;
   try {
-    const T = await loadTess(); const img = await shrink(f);
-    const { data } = await T.recognize(img, 'por');
-    $('#ocrText').value = pickAddress(data.text); $('#ocrBox').hidden = false;
-    status('#addStatus', 'Confira o texto, corrija se precisar e toque em Adicionar.');
-  } catch (err) { status('#addStatus', 'Não consegui ler a etiqueta. Tire a foto mais perto, com boa luz, ou digite o endereço.', true); }
-};
+    status('#addStatus', 'Preparando o leitor de etiquetas… (a primeira vez demora um pouco)');
+    const T = await loadTess();
+    if (!ocrWorker && T.createWorker) { try { ocrWorker = await T.createWorker('por'); } catch (e) { ocrWorker = null; } }
+    let okN = 0;
+    for (let i = 0; i < files.length; i++) {
+      status('#addStatus', 'Lendo etiqueta ' + (i + 1) + ' de ' + files.length + '…');
+      try { const img = await shrink(files[i]); const { data } = ocrWorker ? await ocrWorker.recognize(img) : await T.recognize(img, 'por');
+        const txt = pickAddress(data.text); if (txt.trim()) { ocrItems.push({ text: txt, ok: true }); okN++; renderOcr(); } } catch (e) {}
+    }
+    status('#addStatus', okN ? 'Li ' + okN + ' de ' + files.length + ' etiqueta(s). Confira os textos e toque em Adicionar marcados.' : 'Não consegui ler as etiquetas. Tire a foto mais perto e com boa luz.', !okN);
+  } catch (err) { status('#addStatus', 'Não consegui carregar o leitor de etiquetas. Confira a internet e tente de novo.', true); }
+  finally { ocrBusy = false; }
+}
+$('#camInput').onchange = e => { const f = [...e.target.files]; e.target.value = ''; readLabels(f); };
+$('#galInput').onchange = e => { const f = [...e.target.files]; e.target.value = ''; readLabels(f); };
 function pickAddress(text) {
   const L = text.split('\n').map(s => s.replace(/[|_]+/g, ' ').trim()).filter(s => s.length > 2);
   const street = /\b(rua|r\.|av\.?|avenida|travessa|tv\.?|alameda|al\.|estrada|estr\.|rodovia|rod\.|pra[çc]a|largo|viela|servid[aã]o|quadra|qd)\b/i;
@@ -557,6 +630,7 @@ function stopMeta(s) {
   if (s.phone) m.append(el('span', 'chip', '📞 ' + s.phone));
   if (s.note) m.append(el('span', null, s.note));
   if (s.bad) m.append(el('span', 'chip warn', 'Endereço não encontrado'));
+  if (s.lat != null && riskNear(s)) m.append(el('span', 'chip late', '⚠️ Área de risco'));
   return m;
 }
 function editor(s, after) {
@@ -640,19 +714,19 @@ async function matrix(pts) {
 
 /* ---------- otimizador: janelas de horário + prioridade ---------- */
 // idx 0 = origem. win[i] = [inicio,fim] em ms ou null. rank: 0 primeiro, 1 normal, 2 último.
-function makeEval(T, t0, svc, win, rank, round) {
+function makeEval(T, t0, svc, win, rank, endIdx) {
   return path => {
     let t = t0, prev = 0, late = 0, pen = 0, maxR = 0;
     for (let k = 0; k < path.length; k++) { const i = path[k];
       t += T[prev][i] * 1000; const w = win[i];
       if (w) { if (w[0] && t < w[0]) t = w[0]; if (w[1] && t > w[1]) late += t - w[1]; }
       t += svc[i]; if (rank[i] < maxR) pen++; else maxR = rank[i]; prev = i; }
-    if (round) t += T[prev][0] * 1000;
+    if (endIdx >= 0) t += T[prev][endIdx] * 1000;
     return (t - t0) / 1000 + late / 1000 * 6 + pen * 7200;
   };
 }
-function solve(D, T, n, t0, svc, win, rank, round, budgetMs) {
-  const cost = makeEval(T, t0, svc, win, rank, round);
+function solve(D, T, n, t0, svc, win, rank, endIdx, budgetMs) {
+  const cost = makeEval(T, t0, svc, win, rank, endIdx);
   // início: vizinho mais próximo, grupo de prioridade por grupo
   const left = new Set(Array.from({ length: n }, (_, i) => i + 1)); let path = [], last = 0;
   for (const r of [0, 1, 2]) { let pool = [...left].filter(i => rank[i] === r);
@@ -701,18 +775,25 @@ async function buildRoute(reopt, simOnly) {
   groups.forEach(g => { if (g.length > 1) g.forEach(s => s.g = g[0].id); });
   const reps = groups.map(g => ({ lat: g[0].lat, lng: g[0].lng, n: g.length,
     from: g.map(s => s.from).filter(Boolean).sort().pop() || '', to: g.map(s => s.to).filter(Boolean).sort()[0] || '', prio: Math.min(...g.map(s => s.prio)) }));
-  const pts = [origin, ...reps], M = await matrix(pts);
+  let endC = null;
+  if (S.set.endMode === 'start') endC = S.startCoord || S.route?.endC || origin;
+  else if (S.set.endMode === 'addr') {
+    if (!S.endCoord) { if (!S.set.endAddr.trim()) throw new Error('Informe o endereço final em Planejar, ou escolha outra opção em "Terminar a rota".');
+      say('Procurando o endereço final…'); S.endCoord = await geocode(S.set.endAddr.trim());
+      if (!S.endCoord) throw new Error('Não achei o endereço final. Confira em Planejar.'); }
+    endC = S.endCoord; }
+  const pts = [origin, ...reps, ...(endC ? [endC] : [])], endIdx = endC ? reps.length + 1 : -1, M = await matrix(pts);
   const win = pts.map((s, i) => i && (s.from || s.to) ? [todayAt(s.from, t0), todayAt(s.to, t0)] : null);
   const rank = pts.map((s, i) => i ? s.prio : 0);
-  const svcMs = num(S.set.svc) * 60000, svc = pts.map((s, i) => i ? svcMs * s.n : 0);
-  const path = solve(M.d, M.t, reps.length, t0, svc, win, rank, S.set.round, reps.length > 60 ? 4000 : 2500);
+  const svcMs = num(S.set.svc) * 60000, svc = pts.map((s, i) => i && s.n ? svcMs * s.n : 0);
+  const path = solve(M.d, M.t, reps.length, t0, svc, win, rank, endIdx, reps.length > 60 ? 4000 : 2500);
   const order = path.flatMap(i => groups[i - 1].map(s => s.id));
-  const idx = { o: 0 }; groups.forEach((g, k) => g.forEach(s => idx[s.id] = k + 1));
+  const idx = { o: 0 }; groups.forEach((g, k) => g.forEach(s => idx[s.id] = k + 1)); if (endC) idx.e = endIdx;
   const started = S.stops.some(s => s.st !== 'pending');
   if (!started) order.forEach((id, i) => byId(id).n = i + 1);
   else { let mx = Math.max(0, ...S.stops.map(s => s.n || 0)); order.forEach(id => { const s = byId(id); if (!s.n) s.n = ++mx; }); }
   const doneOrder = S.route ? S.route.order.filter(id => byId(id) && byId(id).st !== 'pending') : [];
-  S.route = { pts: ['o', ...groups.map(g => g[0].id)], idx, d: M.d, t: M.t, road: M.road, origin, at: t0, round: S.set.round, order: [...doneOrder, ...order], svc: svcMs };
+  S.route = { pts: ['o', ...groups.map(g => g[0].id)], idx, d: M.d, t: M.t, road: M.road, origin, at: t0, endC, endId: endC ? 'e' : null, order: [...doneOrder, ...order], svc: svcMs };
   if (!reopt) { const L0 = live(); S.route.plan = { km: L0.km, sec: (L0.end - Math.max(Date.now(), t0)) / 1000, n: ok.length, stops: groups.length }; }
   if (!S.day && !simOnly) S.day = { start: Date.now() };
   save();
@@ -771,7 +852,7 @@ function houseNo(a) { const t = a.replace(/\b\d{5}-?\d{3}\b/g, ''); const m = t.
 function legM(aId, bId) { // metros e segundos entre dois pontos da rota
   const R = S.route, ix = id => R.idx ? (R.idx[id] ?? -1) : R.pts.indexOf(id), i = ix(aId), j = ix(bId);
   if (i >= 0 && j >= 0) return [R.d[i][j], R.t[i][j]];
-  const p = aId === 'o' ? R.origin : byId(aId), q = bId === 'o' ? R.origin : byId(bId);
+  const pt = id => id === 'o' ? R.origin : id === 'e' ? R.endC : byId(id), p = pt(aId), q = pt(bId);
   const m = hav(p, q) * 1350; return [m, m / 1000 / 28 * 3600];
 }
 function live() {
@@ -796,7 +877,8 @@ function live() {
     here = s.id; t += ds * 1000; m += dm;
     const f = todayAt(s.from, R.at), u = todayAt(s.to, R.at); if (f && t < f) t = f;
     eta[s.id] = { t, leg: dm / 1000, walk: foot, late: u && t > u }; if (u && t > u) late++; t += R.svc; prev = s.id; }
-  if (R.round && pend.length) { const [dm, ds] = legM(anchor, 'o'); m += dm; t += ds * 1000; }
+  const endId = R.endId !== undefined ? R.endId : (R.round ? 'o' : null);
+  if (endId && pend.length) { const [dm, ds] = legM(anchor, endId); m += dm; t += ds * 1000; }
   return { all, done, pend, eta, walk, km: m / 1000, end: t, late };
 }
 function loadSpot(i, n) { const f = i / n; return f < 1 / 3 ? 'Banco do passageiro / frente' : f < 2 / 3 ? 'Banco de trás' : 'Porta-malas (fundo)'; }
@@ -859,6 +941,7 @@ function renderRoute() {
     if (grp.length > 1) top.prepend(el('span', 'chip warn', '📦 ' + grp.length + ' pacotes aqui'));
     if (e.late) top.append(el('span', 'chip late', 'Atrasada para a janela'));
     c.append(top, el('div', 'bigaddr', nx.addr), stopMeta(nx));
+    if (riskNear(nx)) c.append(el('div', 'walk risk', '⚠️ Você marcou esta área como de risco. Avalie antes de entrar. Se não for seguro, marque como não entregue.'));
     const onFoot = L.pend.filter(x => L.walk[x.id] && L.walk[x.id] === (L.walk[nx.id] || nx.id) && !grp.includes(x));
     if (e.walk) c.append(el('div', 'walk', '🚶 Vá a pé: o carro está a poucos passos. Leve o pacote #' + grp.map(s => s.n).join(', #') + '.'));
     else if (onFoot.length) { const far = Math.max(...onFoot.map(x => Math.round(hav(nx, x) * 1000)));
@@ -880,7 +963,7 @@ function renderRoute() {
       const tgt = failFor.map(byId).filter(Boolean);
       const r = el('div', 'reasons'); r.append(el('span', 'lbl', 'Motivo' + (tgt.length === 1 && grp.length > 1 ? ' (#' + tgt[0].n + ')' : '') + ':'));
       r.append(btn('⏰ Ausente: tentar no fim da rota', () => { failFor = null; retryLater(tgt); goNext(tgt); }, 'sm retry'));
-      ['Cliente ausente (desisti)', 'Endereço não encontrado', 'Recusou', 'Local fechado', 'Área de risco', 'Outro'].forEach(m => r.append(btn(m, () => { failFor = null; finishMany(tgt, 'failed', m.replace(' (desisti)', '')); goNext(tgt); }, 'sm')));
+      ['Cliente ausente (desisti)', 'Endereço não encontrado', 'Recusou', 'Local fechado', 'Área de risco', 'Outro'].forEach(m => r.append(btn(m, () => { failFor = null; if (m === 'Área de risco') tgt.forEach(addRisk); finishMany(tgt, 'failed', m.replace(' (desisti)', '')); goNext(tgt); }, 'sm')));
       r.append(btn('Cancelar', () => { failFor = null; renderRoute(); }, 'sm'));
       c.append(r);
     }
@@ -899,7 +982,7 @@ function renderRoute() {
     if (s.g) m.prepend(el('span', 'chip warn', '📦 ' + L.pend.filter(x => x.g === s.g).length + ' no mesmo endereço'));
     li.append(m);
     const a = el('div', 'acts');
-    a.append(link('Waze', navW(s)), link('Maps', navG(s)), btn('↑', () => move(s.id, -1)), btn('↓', () => move(s.id, 1)), btn('Fazer agora', () => move(s.id, -i)));
+    a.append(link('Waze', navW(s)), link('Maps', navG(s)), btn('↑', () => move(s.id, -1)), btn('↓', () => move(s.id, 1)), btn('Fazer agora', () => move(s.id, -i)), btn(riskNear(s) ? '⚠️ Tirar risco' : '⚠️ Risco', () => { riskNear(s) ? delRiskNear(s) : addRisk(s); save(); drawMap.sig = null; renderRoute(); }));
     li.append(a); ul.append(li);
   });
   if (L.pend.length <= grp.length) ul.append(el('li', 'hint', L.pend.length ? 'Esta é a última parada.' : 'Nada pendente.'));
@@ -944,7 +1027,8 @@ function drawMap(L) {
   L.pend.forEach(s => { seq.push(s);
     const mk = window.L.marker([s.lat, s.lng], { icon: icon(s.n), draggable: true }).bindPopup(el('div', null, '#' + s.n + ' ' + s.addr)).addTo(layer);
     mk.on('dragend', () => { const p = mk.getLatLng(); s.lat = p.lat; s.lng = p.lng; s.note = (s.note ? s.note + ' · ' : '') + 'posição ajustada'; save(); status('#routeStatus', 'Posição de #' + s.n + ' ajustada. Toque em Reotimizar daqui para recalcular.'); }); });
-  if (S.route.round) seq.push(o);
+  if (S.route.endC) { seq.push(S.route.endC); window.L.marker([S.route.endC.lat, S.route.endC.lng], { icon: icon('F', 'start') }).addTo(layer); }
+  else if (S.route.round) seq.push(o);
   const line = window.L.polyline(seq.map(p => [p.lat, p.lng]), { color: getComputedStyle(document.documentElement).getPropertyValue('--accent').trim(), weight: 4, opacity: .9, dashArray: '1 8', lineCap: 'round' }).addTo(layer);
   const pts = [...seq, ...L.done]; if (pts.length > 1) map.fitBounds(window.L.latLngBounds(pts.map(p => [p.lat, p.lng])), { padding: [24, 24] }); else map.setView([o.lat, o.lng], 14);
 }
@@ -1028,7 +1112,7 @@ function syncWatch() {
 }
 function checkNow() { if (arriveOn()) navigator.geolocation.getCurrentPosition(onPos, () => {}, { enableHighAccuracy: true, maximumAge: 3000, timeout: 15000 }); }
 function onPos(p) {
-  const acc = p.coords.accuracy || 0; lastPos = { lat: p.coords.latitude, lng: p.coords.longitude };
+  const acc = p.coords.accuracy || 0; lastPos = { lat: p.coords.latitude, lng: p.coords.longitude, ts: Date.now() };
   const L = live(); if (!L) return;
   const Rk = num(S.set.arriveM) / 1000; if (!Rk) return;
   gpsBadge('Aviso de chegada ligado · GPS ±' + Math.round(acc) + ' m');
@@ -1068,6 +1152,143 @@ function showLeft(s, L) {
   beep();
 }
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#sheet').hidden) closeSheet(); });
+
+/* ---------- inverter, parada rápida, achar pacote ---------- */
+$('#revBtn').onclick = () => {
+  const o = S.route.order, pendIds = o.filter(id => byId(id) && byId(id).st === 'pending');
+  if (pendIds.length < 2) return;
+  S.route.order = [...o.filter(id => !pendIds.includes(id)), ...pendIds.reverse()]; drawMap.sig = null; save(); renderRoute();
+  status('#routeStatus', 'Ordem invertida. ' + (S.stops.some(s => s.st === 'pending' && (s.from || s.to)) ? 'Atenção às paradas com janela de horário.' : 'Se quiser voltar, toque em Inverter de novo.'));
+};
+$('#quickBtn').onclick = () => { $('#quickCard').hidden = !$('#quickCard').hidden; if (!$('#quickCard').hidden) $('#quickAddr').focus(); };
+$('#quickCancel').onclick = () => { $('#quickCard').hidden = true; $('#quickAddr').value = ''; };
+$('#quickAdd').onclick = async () => {
+  const a = $('#quickAddr').value.trim(); if (!a) return;
+  $('#quickAdd').disabled = true; status('#routeStatus', 'Procurando o endereço…');
+  try {
+    let c = null; try { c = await geocode(a); } catch (e) {}
+    if (!c) { status('#routeStatus', 'Não achei esse endereço. Confira rua e número, ou cole as coordenadas.', true); return; }
+    const s = { id: uid(), addr: a, phone: '', from: '', to: '', prio: 1, note: '', st: 'pending', lat: c.lat, lng: c.lng };
+    s.n = Math.max(0, ...S.stops.map(x => x.n || 0)) + 1; S.stops.push(s);
+    const L = live(), seq = L.pend.filter(x => x.id !== s.id), last = L.done.length ? L.done[L.done.length - 1] : S.route.origin, P = [last, ...seq];
+    let best = 0, bc = Infinity;
+    for (let i = 0; i <= seq.length; i++) { const add = hav(P[i], s) + (seq[i] ? hav(s, seq[i]) - hav(P[i], seq[i]) : 0); if (add < bc) { bc = add; best = i; } }
+    const ids = seq.map(x => x.id); ids.splice(best, 0, s.id);
+    S.route.order = [...S.route.order.filter(id => !ids.includes(id)), ...ids];
+    $('#quickAddr').value = ''; $('#quickCard').hidden = true; drawMap.sig = null; save(); renderRoute();
+    status('#routeStatus', 'Pacote #' + s.n + ' encaixado como ' + (best + 1) + 'ª parada da fila. Escreva #' + s.n + ' no pacote.');
+  } finally { $('#quickAdd').disabled = false; }
+};
+const norm = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+function renderFind() {
+  const q = $('#findPkg').value.trim().replace(/^#/, ''), ul = $('#findList'); ul.replaceChildren(); if (!q || !S.route) return;
+  const numbered = S.stops.filter(s => s.n).sort((a, b) => a.n - b.n), L = live();
+  const hits = S.stops.filter(s => /^\d+$/.test(q) ? String(s.n) === q : norm(s.addr).includes(norm(q))).slice(0, 6);
+  if (!hits.length) { ul.append(el('li', 'hint', 'Nenhum pacote com "' + q + '".')); return; }
+  hits.forEach(s => { const li = el('li', 'item ' + (s.st === 'pending' ? '' : s.st)); li.append(el('div', 'num', s.n || '?'), el('div', 'addr', s.addr));
+    const pos = L ? L.pend.findIndex(x => x.id === s.id) : -1, i = numbered.indexOf(s);
+    const m = el('div', 'meta'); m.append(el('span', 'chip', i >= 0 ? '📦 ' + loadSpot(i, numbered.length) : 'Sem número'),
+      el('span', null, s.st === 'done' ? 'Entregue às ' + hhmm(s.at) : s.st === 'failed' ? 'Não entregue: ' + s.reason : pos === 0 ? 'É a próxima parada' : pos > 0 ? (pos + 1) + 'ª da fila' : 'Fora da rota'));
+    li.append(m);
+    if (pos > 0) { const a = el('div', 'acts'); a.append(btn('Fazer agora', () => { move(s.id, -pos); $('#findPkg').value = ''; renderFind(); window.scrollTo({ top: 0, behavior: 'smooth' }); })); li.append(a); }
+    ul.append(li); });
+}
+$('#findPkg').addEventListener('input', renderFind);
+$('#findBtn').onclick = () => { $('#findPkg').scrollIntoView({ behavior: 'smooth', block: 'center' }); $('#findPkg').focus({ preventScroll: true }); };
+
+/* ---------- segurança ---------- */
+function riskNear(p) { return p && p.lat != null && (S.risk || []).some(r => hav(r, p) <= .15); }
+function addRisk(s) { if (s.lat == null || riskNear(s)) return; S.risk.push({ lat: s.lat, lng: s.lng, addr: s.addr, ts: Date.now() }); save(); }
+function delRiskNear(s) { S.risk = S.risk.filter(r => hav(r, s) > .15); save(); }
+function renderRisk() {
+  const ul = $('#riskList'); ul.replaceChildren();
+  if (!S.risk.length) { ul.append(el('li', 'hint', 'Nenhuma ainda. Marque pelo botão ⚠️ Risco na lista de paradas, ou ao escolher o motivo "Área de risco".')); return; }
+  S.risk.forEach(r => { const li = el('li', 'item'); li.append(el('div', 'num', '⚠️'), el('div', 'addr', r.addr), el('div', 'meta', 'Marcado em ' + new Date(r.ts).toLocaleDateString('pt-BR')));
+    const a = el('div', 'acts'); a.append(btn('Remover', () => { S.risk = S.risk.filter(x => x !== r); save(); renderRisk(); }, 'sm danger')); li.append(a); ul.append(li); });
+}
+function sosText(p) {
+  const L = live(), nx = L && L.pend[0];
+  return '🛡️ Rota Certa: estou fazendo entregas. Minha localização às ' + hhmm(Date.now()) + ': https://maps.google.com/?q=' + p.lat.toFixed(6) + ',' + p.lng.toFixed(6) +
+    (nx ? '\nPróxima parada: ' + nx.addr : '') + (L ? '\nFaltam ' + L.pend.length + ' entregas, devo terminar por volta de ' + hhmm(L.end) + '.' : '');
+}
+function sosUrl(p) { const d = phoneDigits(S.set.safeContact); return 'https://wa.me/' + (d || '') + '?text=' + encodeURIComponent(sosText(p)); }
+$('#sosBtn').onclick = () => {
+  if (lastPos && lastPos.ts && Date.now() - lastPos.ts < 120000) { window.open(sosUrl(lastPos), '_blank'); return; }
+  status('#routeStatus', 'Pegando sua localização…');
+  gps(15000).then(p => { lastPos = { ...p, ts: Date.now() }; status('#routeStatus', '');
+    const t = el('h2', null, '🛡️ Localização pronta'); t.id = 'sheetTitle'; const a = el('div', 'acts');
+    a.append(link('Enviar no WhatsApp' + (S.set.safeContact ? '' : ' (escolher contato)'), sosUrl(p), 'primary wide'), btn('Cancelar', closeSheet, 'wide'));
+    a.firstChild.addEventListener('click', () => setTimeout(closeSheet, 300));
+    sheet([t, el('p', 'hint', S.set.safeContact ? 'Vai para ' + S.set.safeContact + '.' : 'Dica: cadastre um contato de confiança na aba Carro para ir direto.'), a]); })
+  .catch(() => status('#routeStatus', 'Não consegui o GPS. Permita a localização e tente de novo.', true));
+};
+
+/* ---------- abastecimentos ---------- */
+function fuelStats() {
+  const f = [...S.fuel].filter(x => x.odo > 0).sort((a, b) => a.odo - b.odo), iv = []; let lastFull = null, acc = 0;
+  for (const x of f) { if (lastFull) acc += x.l; if (x.full) { if (lastFull && x.odo > lastFull.odo && acc > 0) iv.push([x.odo - lastFull.odo, acc]); lastFull = x; acc = 0; } }
+  const use = iv.slice(-5), km = use.reduce((a, x) => a + x[0], 0), lit = use.reduce((a, x) => a + x[1], 0);
+  const mon = new Date(); mon.setDate(1); mon.setHours(0, 0, 0, 0);
+  const month = S.fuel.filter(x => x.ts >= mon.getTime()), recent = S.fuel.slice(-5);
+  return { kmL: lit > 0 ? km / lit : 0, n: use.length, monthR: month.reduce((a, x) => a + x.v, 0), monthL: month.reduce((a, x) => a + x.l, 0),
+    price: recent.reduce((a, x) => a + x.l, 0) ? recent.reduce((a, x) => a + x.v, 0) / recent.reduce((a, x) => a + x.l, 0) : 0 };
+}
+function renderFuel() {
+  const st = fuelStats(), o = $('#fuelOut'); o.replaceChildren();
+  [[st.kmL ? st.kmL.toFixed(1).replace('.', ',') + ' km/l' : '–', st.n ? 'consumo real (' + st.n + ' tanque' + (st.n > 1 ? 's' : '') + ')' : 'consumo: faltam 2 tanques cheios'],
+   [st.price ? 'R$ ' + st.price.toFixed(2).replace('.', ',') : '–', 'preço médio por litro'], [brl(st.monthR), 'combustível no mês']]
+    .forEach(([v, l]) => { const d = el('div'); d.append(el('b', null, v), el('span', null, l)); o.append(d); });
+  const tb = $('#fuelTable'); tb.replaceChildren();
+  S.fuel.slice(-15).reverse().forEach(x => { const tr = el('tr'), td = el('td', 'r');
+    td.append(btn('✕', () => { S.fuel = S.fuel.filter(y => y !== x); save(); renderFuel(); }, 'sm'));
+    tr.append(el('td', null, new Date(x.ts).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) + (x.full ? ' ⛽' : '')), el('td', 'r', x.l.toFixed(1).replace('.', ',')), el('td', 'r', brl(x.v)), el('td', 'r', x.odo ? x.odo.toLocaleString('pt-BR') : '–'), td); tb.append(tr); });
+  if (!S.fuel.length) { const tr = el('tr'), td = el('td', 'hint', 'Nenhum abastecimento registrado.'); td.colSpan = 5; tr.append(td); tb.append(tr); }
+}
+$('#fAdd').onclick = () => {
+  const l = num($('#fLit').value), v = num($('#fVal').value), odo = Math.round(num($('#fOdo').value)), full = $('#fFull').checked;
+  if (!l || !v) { status('#fStatus', 'Preencha os litros e o valor pago.', true); return; }
+  const prevMax = Math.max(0, ...S.fuel.map(x => x.odo || 0));
+  if (odo && odo < prevMax) { status('#fStatus', 'O km do painel está menor que o do último abastecimento (' + prevMax.toLocaleString('pt-BR') + '). Confira o número.', true); return; }
+  const before = num(S.set.kmL);
+  S.fuel.push({ ts: Date.now(), l, v, odo, full });
+  S.set.fuel = (v / l).toFixed(2); $('#fuel').value = S.set.fuel;
+  if (odo) { S.set.odo = String(odo); $('#odo').value = S.set.odo; }
+  const st = fuelStats(); let msg = 'Abastecimento registrado. Preço do litro atualizado para R$ ' + (v / l).toFixed(2).replace('.', ',') + '.';
+  if (st.kmL) { S.set.kmL = st.kmL.toFixed(1); $('#kmL').value = S.set.kmL; msg += ' Consumo real: ' + st.kmL.toFixed(1).replace('.', ',') + ' km/l' + (before && Math.abs(before - st.kmL) >= .1 ? ' (antes estava ' + String(before).replace('.', ',') + ')' : '') + '.'; }
+  else if (!odo) msg += ' Preencha o km do painel para o app calcular o consumo.';
+  else msg += ' Registre o próximo tanque cheio para calcular o consumo.';
+  ['#fLit', '#fVal', '#fOdo'].forEach(i => $(i).value = ''); $('#fFull').checked = true;
+  save(); renderFuel(); renderCarCost(); renderMaint(); renderAlerts(); status('#fStatus', msg);
+};
+
+/* ---------- backup ---------- */
+function renderBackup() {
+  const d = S.lastBackup ? Math.floor((Date.now() - S.lastBackup) / 864e5) : null;
+  $('#bkInfo').textContent = 'Seus dados ficam só neste celular. Salve um backup toda semana (no Arquivos, no Drive ou mandando pra você no WhatsApp). ' +
+    (d == null ? 'Você ainda não fez nenhum backup.' : 'Último backup: ' + (d === 0 ? 'hoje' : d === 1 ? 'ontem' : 'há ' + d + ' dias') + '.') + ' As fotos de comprovante não vão no backup.';
+}
+$('#bkSave').onclick = async () => {
+  const day = new Date().toISOString().slice(0, 10), name = 'rota-certa-backup-' + day + '.json';
+  const blob = new Blob([JSON.stringify({ app: 'rota-certa', v: 1, at: Date.now(), data: S })], { type: 'application/json' });
+  let ok = false;
+  try { const file = new File([blob], name, { type: 'application/json' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: 'Backup Rota Certa' }); ok = true; } } catch (e) { if (e && e.name === 'AbortError') { status('#bkStatus', 'Backup cancelado.', true); return; } }
+  if (!ok) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove(); ok = true; }
+  S.lastBackup = Date.now(); save(); renderBackup(); renderAlerts(); status('#bkStatus', 'Backup salvo: ' + name + '. Guarde esse arquivo num lugar seguro.');
+};
+let bkPending = null, bkArm = 0;
+$('#bkLoad').onclick = () => {
+  if (bkPending && Date.now() - bkArm < 8000) { const d = bkPending; bkPending = null;
+    S = Object.assign({}, DEF, d); S.set = Object.assign({}, DEF.set, d.set); flush(); status('#bkStatus', 'Backup restaurado. Recarregando…'); setTimeout(() => location.reload(), 600); return; }
+  $('#bkFile').click();
+};
+$('#bkFile').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try { const j = JSON.parse(await f.text()); if (j.app !== 'rota-certa' || !j.data || !j.data.set) throw 0;
+    bkPending = j.data; bkArm = Date.now();
+    status('#bkStatus', 'Backup de ' + new Date(j.at).toLocaleString('pt-BR') + ' com ' + (j.data.hist || []).length + ' dia(s) no histórico. Toque em Restaurar de novo para trocar os dados atuais por ele.', true);
+  } catch (err) { status('#bkStatus', 'Esse arquivo não é um backup do Rota Certa.', true); }
+};
 
 /* ---------- carro ---------- */
 function wearPerKm() {
@@ -1115,11 +1336,13 @@ $('#addMaint').onclick = () => { const n = $('#newMaintName').value.trim(), k = 
   S.maint.push({ id: uid(), name: n, every: k, last: '' }); $('#newMaintName').value = ''; $('#newMaintKm').value = ''; save(); renderMaint(); };
 function renderAlerts() {
   const due = S.maint.map(m => [m, maintState(m)]).filter(([, s]) => s.cls);
-  const b = $('#alertBar'); b.hidden = !due.length; b.replaceChildren();
+  const bkDue = S.hist.length > 0 && (!S.lastBackup || Date.now() - S.lastBackup > 7 * 864e5);
+  const b = $('#alertBar'); b.hidden = !due.length && !bkDue; b.replaceChildren(); b.dataset.go = due.length ? 'car' : 'money';
   if (due.length) { b.append(el('b', null, '🔧 Manutenção chegando')); due.forEach(([m, s]) => b.append(el('span', 'meta', m.name + ': ' + s.txt.toLowerCase()))); }
+  if (bkDue) b.append(el('span', due.length ? 'meta' : null, '💾 ' + (S.lastBackup ? 'Seu último backup tem mais de 7 dias.' : 'Você ainda não fez backup dos seus dados.') + ' Toque para salvar.'));
 }
-$('#alertBar').onclick = () => showTab('car');
-function renderCar() { renderCarCost(); renderMaint(); }
+$('#alertBar').onclick = () => showTab($('#alertBar').dataset.go || 'car');
+function renderCar() { renderCarCost(); renderMaint(); renderFuel(); renderRisk(); }
 
 /* ---------- tema ---------- */
 const THEMES = [['', 'automático'], ['dark', 'escuro'], ['light', 'claro (melhor no sol)']];
