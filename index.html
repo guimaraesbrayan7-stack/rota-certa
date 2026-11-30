@@ -620,14 +620,23 @@ async function readLabels(files) {
 $('#camInput').onchange = e => { const f = [...e.target.files]; e.target.value = ''; readLabels(f); };
 $('#galInput').onchange = e => { const f = [...e.target.files]; e.target.value = ''; readLabels(f); };
 function pickAddress(text) {
-  const L = text.split('\n').map(s => s.replace(/[|_]+/g, ' ').trim()).filter(s => s.length > 2);
-  const street = /\b(rua|r\.|av\.?|avenida|travessa|tv\.?|alameda|al\.|estrada|estr\.|rodovia|rod\.|pra[çc]a|largo|viela|servid[aã]o|quadra|qd)\b/i;
-  const cep = /\b\d{5}-?\d{3}\b/;
+  const n = t => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  let L = text.split('\n').map(s => s.replace(/[|_]+/g, ' ').replace(/\s{2,}/g, ' ').trim()).filter(s => s.length > 2);
+  // etiqueta tem remetente e destinatário: fica só com o que vem depois de "DESTINATÁRIO"
+  const di = L.findIndex(l => /destinat|entregar (para|a)\b|^para\s*:/.test(n(l)));
+  if (di >= 0) L = L.slice(di + 1);
+  L = L.filter(l => !/remet|devolu|emitente|nota fiscal|\bnf-?e\b|\bpeso\b|\bvolume\b|pacote \d/.test(n(l)));
+  const street = /\b(rua|r\.|av\.?|avenida|travessa|tv\.?|alameda|al\.|estrada|estr\.|rodovia|rod\.|pra[çc]a|largo|viela|servid[aã]o|quadra|qd|beco|ladeira)\b/i;
+  const cep = /\b\d{5}-?\d{3}\b/, place = /bairro|centro|jardim|jd\.|vila|parque|\d/i, proper = /^[A-ZÀ-Ú][\wÀ-ú.' -]{2,40}$/;
   let i = L.findIndex(l => street.test(l));
   if (i < 0) i = L.findIndex(l => cep.test(l));
   if (i < 0) return L.slice(0, 3).join('\n');
   const pick = [L[i]];
-  for (let j = i + 1; j < Math.min(L.length, i + 3); j++) if (cep.test(L[j]) || /bairro|centro|jardim|jd\.|vila|parque|\d/i.test(L[j])) pick.push(L[j]);
+  for (let j = i + 1; j < Math.min(L.length, i + 4); j++) {
+    if (street.test(L[j]) && !cep.test(L[j])) break;
+    if (cep.test(L[j]) || place.test(L[j]) || proper.test(L[j])) pick.push(L[j]);
+    if (cep.test(L[j])) break;
+  }
   return pick.join('\n');
 }
 
@@ -704,7 +713,11 @@ async function geocode(addr) {
   const withCity = s => city && !s.toLowerCase().includes(cityName) ? s + ', ' + city : s;
   const key = withCity(clean).toLowerCase() + (cepM ? '|' + cepM[0] : '');
   if (S.geo[key]) return S.geo[key];
-  const tries = [withCity(clean), withCity(clean.replace(/\s*-\s*[^,\d]*$/, ''))];
+  // tira complementos (apto 12, bloco B, casa 2, sala 3, fundos…) que atrapalham a busca
+  const bare = clean.replace(/\b(apto?|apartamento|ap|bloco|bl|casa|cs|sala|sl|loja|lj|conjunto|cj|andar|lote|lt|kitnet|box)\.?\s*(n[º°o.]?\s*)?\d+[a-z]?\b/gi, ' ')
+    .replace(/\b(bloco|bl)\.?\s+[a-z]\b/gi, ' ').replace(/\b(fundos|frente|cobertura|t[ée]rreo)\b/gi, ' ').replace(/\s*[-,]\s*(?=[-,]|$)/g, '').replace(/\s{2,}/g, ' ').trim();
+  const noBairro = t => t.replace(/\s*-\s*[^,\d]*$/, '');
+  const tries = [withCity(bare), withCity(noBairro(bare)), withCity(clean), withCity(noBairro(clean))];
   if (cepM) {
     try { const v = await (await fetch('https://viacep.com.br/ws/' + cepM[1] + cepM[2] + '/json/')).json();
       if (v && v.logradouro) { const nm = clean.match(/,\s*(\d+)/) || clean.match(/\b(\d{1,5})\b/);
@@ -773,7 +786,7 @@ async function buildRoute(reopt, simOnly) {
   } else {
     origin = S.startCoord;
     if (!origin) { if (!S.set.start.trim()) throw new Error('Informe o ponto de partida ou toque em GPS.');
-      say('Procurando o ponto de partida…'); origin = await geocode(S.set.start.trim());
+      say('Procurando o ponto de partida…'); try { origin = await geocode(S.set.start.trim()); } catch (e) { throw new Error('Não consegui falar com o serviço de mapas. Confira a internet e tente de novo.'); }
       if (!origin) throw new Error('Não achei o ponto de partida. Confira o endereço.'); S.startCoord = origin; }
     const dep = todayAt(S.set.depart); if (dep && dep > Date.now() - 3600e3) t0 = dep;
   }
