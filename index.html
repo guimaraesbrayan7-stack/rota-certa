@@ -102,6 +102,16 @@ details summary{cursor:pointer;font-weight:600;padding:6px 0}
 .mini{width:110px;padding:6px 8px;font-size:14px}
 .walk{background:var(--soft);border-radius:8px;padding:10px;font-weight:600}
 button.retry{border-color:var(--accent);color:var(--accent)}
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:2000;display:flex;align-items:flex-end}
+.sheet-in{background:var(--card);width:100%;max-width:720px;margin:0 auto;border-radius:18px 18px 0 0;max-height:92%;overflow:auto;display:flex;flex-direction:column;gap:12px;
+  padding:20px max(16px,env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+.sheet h2{font-size:20px}
+.pk{font-size:44px;font-weight:800;color:var(--accent);line-height:1.05;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.sheet .bigaddr{font-size:18px;font-weight:700;overflow-wrap:anywhere}
+.sheet .acts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.sheet .acts>*{padding:15px;font-size:16px}
+.sheet .acts .wide{grid-column:1/-1}
+#gpsBadge.err{color:var(--warn)}
 .full{grid-column:1/-1}
 @media (max-width:380px){.stats{grid-template-columns:1fr 1fr}}
 </style>
@@ -134,6 +144,7 @@ button.retry{border-color:var(--accent);color:var(--accent)}
       <div class="grid2">
         <div><label for="autoNav">Ao concluir, abrir</label><select id="autoNav"><option value="waze">Waze na próxima</option><option value="gmaps">Google Maps na próxima</option><option value="">Nada (eu abro)</option></select></div>
         <div><label for="walkM">Fazer a pé até</label><select id="walkM"><option value="0">Desligado</option><option value="100">100 m</option><option value="200">200 m</option><option value="300">300 m</option></select></div>
+        <div><label for="arriveM">Avisar quando chegar</label><select id="arriveM"><option value="0">Desligado</option><option value="50">A 50 m</option><option value="80">A 80 m</option><option value="150">A 150 m</option></select></div>
       </div>
     </div>
 
@@ -194,6 +205,7 @@ button.retry{border-color:var(--accent);color:var(--accent)}
           <div><b id="stLate">0</b><span>fora do horário</span></div>
         </div>
       </div>
+      <p class="hint" id="gpsBadge" role="status"></p>
       <div id="nextCard"></div>
       <div class="row">
         <button id="reoptBtn" class="grow" type="button">🔄 Reotimizar daqui</button>
@@ -285,6 +297,8 @@ button.retry{border-color:var(--accent);color:var(--accent)}
   </section>
 </div>
 
+<div id="sheet" class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" hidden><div class="sheet-in" id="sheetIn"></div></div>
+
 <nav class="tabs" role="tablist">
   <button type="button" role="tab" data-tab="plan" aria-selected="true"><span class="ic">📝</span>Planejar</button>
   <button type="button" role="tab" data-tab="route" aria-selected="false"><span class="ic">🧭</span>Em rota</button>
@@ -314,7 +328,7 @@ function hav(a, b) { const R = 6371, r = x => x * Math.PI / 180, dLa = r(b.lat -
 
 /* ---------- estado ---------- */
 const DEF = { set: { start: '', city: '', depart: '', svc: '2', round: false, perPkg: '', fixed: '', kmL: '10', fuel: '6.00', other: '', extraKm: '',
-    routePay: '', goalHour: '', autoNav: 'waze', walkM: '200', odo: '', oilR: '', oilKm: '', tireR: '', tireKm: '', carVal: '', depPct: '', maintYear: '', fixedYear: '', kmYear: '' },
+    routePay: '', goalHour: '', autoNav: 'waze', walkM: '200', arriveM: '80', odo: '', oilR: '', oilKm: '', tireR: '', tireKm: '', carVal: '', depPct: '', maintYear: '', fixedYear: '', kmYear: '' },
   startCoord: null, stops: [], route: null, day: null, hist: [], geo: {},
   maint: [ { id: 'oleo', name: 'Troca de óleo e filtro', every: 5000, last: '' }, { id: 'rodizio', name: 'Rodízio e alinhamento', every: 10000, last: '' },
     { id: 'ar', name: 'Filtro de ar', every: 10000, last: '' }, { id: 'freio', name: 'Pastilhas de freio', every: 20000, last: '' }, { id: 'correia', name: 'Correia dentada', every: 50000, last: '' } ] };
@@ -343,6 +357,7 @@ let wake;
 function showTab(t) {
   document.querySelectorAll('nav.tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === t));
   ['plan', 'route', 'money', 'car'].forEach(x => $('#tab-' + x).hidden = x !== t);
+  setTimeout(syncWatch, 0);
   if (t === 'car') renderCar();
   if (t === 'route') { renderRoute(); keepAwake(); }
   if (t === 'money') renderMoney();
@@ -350,15 +365,15 @@ function showTab(t) {
   window.scrollTo(0, 0);
 }
 async function keepAwake() { try { if ('wakeLock' in navigator && !wake) { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => wake = null); } } catch (e) {} }
-document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('#tab-route').hidden) keepAwake(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('#tab-route').hidden) { keepAwake(); renderRoute(); checkNow(); } syncWatch(); });
 document.querySelectorAll('nav.tabs button').forEach(b => b.onclick = () => showTab(b.dataset.tab));
 
 /* ---------- campos de configuração ---------- */
-['start', 'city', 'depart', 'svc', 'perPkg', 'fixed', 'kmL', 'fuel', 'other', 'extraKm', 'routePay', 'goalHour', 'autoNav', 'walkM',
+['start', 'city', 'depart', 'svc', 'perPkg', 'fixed', 'kmL', 'fuel', 'other', 'extraKm', 'routePay', 'goalHour', 'autoNav', 'walkM', 'arriveM',
  'odo', 'oilR', 'oilKm', 'tireR', 'tireKm', 'carVal', 'depPct', 'maintYear', 'fixedYear', 'kmYear'].forEach(k => {
   const i = $('#' + k); i.value = S.set[k];
   i.addEventListener('input', () => { S.set[k] = i.value; if (k === 'start') S.startCoord = null; save();
-    if (!$('#tab-money').hidden) renderMoney(); if (!$('#tab-car').hidden) renderCarCost(); if (k === 'odo') { renderMaint(); renderAlerts(); }
+    if (!$('#tab-money').hidden) renderMoney(); if (!$('#tab-car').hidden) renderCarCost(); if (k === 'odo') { renderMaint(); renderAlerts(); } if (k === 'arriveM') syncWatch();
     if (['routePay', 'goalHour', 'perPkg', 'fixed', 'kmL', 'fuel', 'walkM'].includes(k)) renderSim(); });
 });
 $('#round').checked = S.set.round; $('#round').onchange = e => { S.set.round = e.target.checked; save(); };
@@ -901,6 +916,64 @@ $('#closeDay').onclick = () => {
   renderAlerts(); renderSim();
   clearPhotos(); save(); renderMoney(); status('#moneyStatus', 'Dia encerrado e salvo no histórico.');
 };
+
+/* ---------- aviso de chegada (GPS) ---------- */
+let watchId = null, lastPos = null, arrived = null, dismissed = {}, actx = null;
+document.addEventListener('pointerdown', () => { try { if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume(); } catch (e) {} });
+function beep() { try { if (!actx) return; [0, .22].forEach(d => { const o = actx.createOscillator(), g = actx.createGain(); o.frequency.value = 880; o.connect(g); g.connect(actx.destination);
+  g.gain.setValueAtTime(.25, actx.currentTime + d); g.gain.exponentialRampToValueAtTime(.001, actx.currentTime + d + .18); o.start(actx.currentTime + d); o.stop(actx.currentTime + d + .2); }); } catch (e) {}
+  try { navigator.vibrate && navigator.vibrate([200, 100, 200]); } catch (e) {} }
+function headGroup(L) { const nx = L.pend[0]; if (!nx) return []; if (!nx.g) return [nx]; const g = []; for (const s of L.pend) { if (s.g === nx.g) g.push(s); else break; } return g; }
+function arriveOn() { return num(S.set.arriveM) > 0 && !!S.route && !$('#tab-route').hidden && !document.hidden && !!navigator.geolocation; }
+function gpsBadge(msg, err) { const b = $('#gpsBadge'); b.textContent = msg || ''; b.className = 'hint' + (err ? ' err' : ''); }
+function syncWatch() {
+  if (arriveOn()) { if (watchId == null) { gpsBadge('📡 Ligando o GPS para o aviso de chegada…');
+    watchId = navigator.geolocation.watchPosition(onPos, e => gpsBadge(e.code === 1 ? 'GPS bloqueado: permita a localização para o app avisar quando você chegar.' : 'Sem sinal de GPS agora. O aviso volta quando o sinal voltar.', true),
+      { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 }); } }
+  else { if (watchId != null) { navigator.geolocation.clearWatch(watchId); watchId = null; } if (!num(S.set.arriveM)) gpsBadge(''); }
+}
+function checkNow() { if (arriveOn()) navigator.geolocation.getCurrentPosition(onPos, () => {}, { enableHighAccuracy: true, maximumAge: 3000, timeout: 15000 }); }
+function onPos(p) {
+  const acc = p.coords.accuracy || 0; lastPos = { lat: p.coords.latitude, lng: p.coords.longitude };
+  const L = live(); if (!L) return;
+  const Rk = num(S.set.arriveM) / 1000; if (!Rk) return;
+  gpsBadge('📡 Aviso de chegada ligado · GPS com precisão de ' + Math.round(acc) + ' m');
+  if (acc > 150) return; // sinal ruim: não arrisca aviso errado
+  if (arrived) { const a = byId(arrived);
+    if (!a || a.st !== 'pending') arrived = null;
+    else if (hav(lastPos, a) > Math.max(.25, Rk * 3)) { arrived = null; delete dismissed[a.id]; if ($('#sheet').hidden) showLeft(a, L); return; } }
+  const grp = headGroup(L), nx = grp[0]; if (!nx) return;
+  const d = hav(lastPos, nx);
+  if (d <= Rk + Math.min(acc, 40) / 1000) {
+    if (arrived !== nx.id) { arrived = nx.id; if (!nx.arr) { nx.arr = Date.now(); save(); }
+      if (!dismissed[nx.id] && $('#sheet').hidden) { showArrive(grp); beep(); } }
+  }
+}
+function closeSheet() { $('#sheet').hidden = true; $('#sheetIn').replaceChildren(); }
+function sheet(nodes) { const i = $('#sheetIn'); i.replaceChildren(...nodes); $('#sheet').hidden = false; }
+function showArrive(grp) {
+  const nx = grp[0], many = grp.length > 1, t = el('h2', null, '📍 Você chegou'); t.id = 'sheetTitle';
+  const parts = [t, el('div', 'pk', grp.map(s => '#' + s.n).join(' ')), el('div', 'bigaddr', nx.addr), stopMeta(nx)];
+  if (many) parts.push(el('p', 'hint', many ? grp.length + ' pacotes neste endereço.' : ''));
+  const a = el('div', 'acts');
+  a.append(btn(many ? '✓ Entregar todos (' + grp.length + ')' : '✓ Entregue', () => { closeSheet(); finishMany(grp, 'done'); goNext(grp); }, 'primary wide'),
+    btn('✗ Não entregue', () => { closeSheet(); failFor = grp.map(s => s.id); renderRoute(); $('#nextCard').scrollIntoView({ block: 'start' }); }, 'danger'),
+    btn(nx.photo ? '📷 Trocar foto' : '📷 Foto', () => addPhoto(nx), ''));
+  if (nx.phone) { const d = phoneDigits(nx.phone);
+    a.append(link('Avisar: cheguei', 'https://wa.me/' + d + '?text=' + encodeURIComponent('Olá! Sou o entregador do seu pedido e já estou no endereço: ' + nx.addr), ''), link('📞 Ligar', 'tel:+' + d, '')); }
+  a.append(btn('Ainda não', () => { dismissed[nx.id] = 1; closeSheet(); }, 'wide'));
+  parts.push(a); sheet(parts);
+}
+function showLeft(s, L) {
+  const grp = s.g ? L.pend.filter(x => x.g === s.g) : [s], t = el('h2', null, 'Você saiu sem marcar'); t.id = 'sheetTitle';
+  const a = el('div', 'acts');
+  a.append(btn('✓ Foi entregue', () => { closeSheet(); finishMany(grp, 'done'); }, 'primary wide'),
+    btn('✗ Não entregue', () => { closeSheet(); failFor = grp.map(x => x.id); renderRoute(); $('#nextCard').scrollIntoView({ block: 'start' }); }, 'danger'),
+    btn('Vou voltar', () => closeSheet(), ''));
+  sheet([t, el('div', 'pk', grp.map(x => '#' + x.n).join(' ')), el('div', 'bigaddr', s.addr), el('p', 'hint', 'Você se afastou dessa parada e ela continua pendente.'), a]);
+  beep();
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#sheet').hidden) closeSheet(); });
 
 /* ---------- carro ---------- */
 function wearPerKm() {
