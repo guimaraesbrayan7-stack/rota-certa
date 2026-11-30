@@ -651,6 +651,7 @@ function stopMeta(s, noNote) {
   if (s.phone) m.append(el('span', 'chip', '📞 ' + s.phone));
   if (s.note && !noNote) m.append(el('span', s.memo ? 'chip' : null, (s.memo ? '📝 ' : '') + s.note));
   if (s.moved) m.append(el('span', 'chip', 'Posição ajustada'));
+  else if (s.approx) m.append(el('span', 'chip warn', '📍 Aproximado: centro do bairro ' + s.approx + '. Confira o pino no mapa'));
   if (s.bad) m.append(el('span', 'chip warn', 'Endereço não encontrado'));
   if (s.lat != null && riskNear(s)) m.append(el('span', 'chip late', '⚠️ Área de risco'));
   return m;
@@ -718,12 +719,25 @@ async function geocode(addr) {
     .replace(/\b(bloco|bl)\.?\s+[a-z]\b/gi, ' ').replace(/\b(fundos|frente|cobertura|t[ée]rreo)\b/gi, ' ').replace(/\s*[-,]\s*(?=[-,]|$)/g, '').replace(/\s{2,}/g, ' ').trim();
   const noBairro = t => t.replace(/\s*-\s*[^,\d]*$/, '');
   const tries = [withCity(bare), withCity(noBairro(bare)), withCity(clean), withCity(noBairro(clean))];
+  // o mapa às vezes cadastra a rua sem o título ("Avenida Aristides Campos" x "Avenida Doutor Aristides Campos")
+  const TITLE = /\b(doutor|dr\.?|doutora|dra\.?|professor|prof\.?|professora|profa\.?|coronel|cel\.?|capit[ãa]o|cap\.?|engenheiro|eng\.?|padre|pe\.?|presidente|pres\.?|governador|gov\.?|prefeito|senador|deputado|desembargador|monsenhor|major|general|tenente|ten\.?|sargento|almirante|marechal|brigadeiro|comendador|vereador|ministro)\s+/gi;
+  const noTitle = t => t.replace(TITLE, '').replace(/\s{2,}/g, ' ');
+  if (TITLE.test(bare)) { TITLE.lastIndex = 0; tries.push(withCity(noTitle(bare)), withCity(noTitle(noBairro(bare)))); }
+  let vc = null;
   if (cepM) {
     try { const v = await (await fetch('https://viacep.com.br/ws/' + cepM[1] + cepM[2] + '/json/')).json();
-      if (v && v.logradouro) { const nm = clean.match(/,\s*(\d+)/) || clean.match(/\b(\d{1,5})\b/);
-        tries.push(v.logradouro + (nm ? ', ' + nm[1] : '') + ', ' + v.localidade + ', ' + v.uf, v.logradouro + ', ' + v.bairro + ', ' + v.localidade + ', ' + v.uf); } } catch (e) {}
+      if (v && v.logradouro) { vc = v; const nm = clean.match(/,\s*(\d+)/) || clean.match(/\b(\d{1,5})\b/);
+        const lg = v.logradouro, tail = ', ' + v.localidade + ', ' + v.uf;
+        tries.push(lg + (nm ? ', ' + nm[1] : '') + tail, lg + ', ' + v.bairro + tail, noTitle(lg) + (nm ? ', ' + nm[1] : '') + tail, noTitle(lg) + tail); }
+      else if (v && v.localidade) vc = v; } catch (e) {}
   }
   for (const t of [...new Set(tries)]) { const r = await nominatim(t); if (r) { S.geo[key] = r; save(); return r; } }
+  // último recurso: centro do bairro, marcado como aproximado
+  const bm = bare.match(/\s-\s*([^,\d-][^,\d]*?)\s*(,|$)/), bairro = (vc && vc.bairro) || (bm && bm[1].trim());
+  if (bairro && bairro.length > 2) {
+    const r = await nominatim(bairro + ', ' + (vc ? vc.localidade + ', ' + vc.uf : city || ''));
+    if (r) { const a = { ...r, approx: bairro }; S.geo[key] = a; save(); return a; }
+  }
   return null;
 }
 
@@ -793,7 +807,7 @@ async function buildRoute(reopt, simOnly) {
   const todo = pend.filter(s => s.lat == null);
   for (let i = 0; i < todo.length; i++) { say('Procurando endereço ' + (i + 1) + ' de ' + todo.length + '…');
     let c = null; try { c = await geocode(todo[i].addr); } catch (e) {}
-    if (c) { todo[i].lat = c.lat; todo[i].lng = c.lng; delete todo[i].bad; applyMemo(todo[i]); } else todo[i].bad = true; }
+    if (c) { todo[i].lat = c.lat; todo[i].lng = c.lng; delete todo[i].bad; if (c.approx) todo[i].approx = c.approx; else delete todo[i].approx; applyMemo(todo[i]); } else todo[i].bad = true; }
   const ok = pend.filter(s => s.lat != null);
   if (!ok.length) throw new Error('Não achei nenhum endereço. Confira a cidade e os nomes das ruas.');
   say('Calculando a melhor ordem…'); await sleep(30);
@@ -1061,7 +1075,7 @@ function drawMap(L) {
   L.done.forEach(s => window.L.marker([s.lat, s.lng], { icon: icon('✓', 'ok') }).addTo(layer));
   L.pend.forEach(s => { seq.push(s);
     const mk = window.L.marker([s.lat, s.lng], { icon: icon(s.n), draggable: true }).bindPopup(el('div', null, '#' + s.n + ' ' + s.addr)).addTo(layer);
-    mk.on('dragend', () => { const p = mk.getLatLng(); s.lat = p.lat; s.lng = p.lng; s.moved = true; save(); status('#routeStatus', 'Posição de #' + s.n + ' ajustada. Toque em Reotimizar daqui para recalcular.'); }); });
+    mk.on('dragend', () => { const p = mk.getLatLng(); s.lat = p.lat; s.lng = p.lng; s.moved = true; delete s.approx; save(); status('#routeStatus', 'Posição de #' + s.n + ' ajustada. Toque em Reotimizar daqui para recalcular.'); }); });
   if (S.route.endC) { seq.push(S.route.endC); window.L.marker([S.route.endC.lat, S.route.endC.lng], { icon: icon('F', 'start') }).addTo(layer); }
   else if (S.route.round) seq.push(o);
   const line = window.L.polyline(seq.map(p => [p.lat, p.lng]), { color: getComputedStyle(document.documentElement).getPropertyValue('--accent').trim(), weight: 4, opacity: .9, dashArray: '1 8', lineCap: 'round' }).addTo(layer);
