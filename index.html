@@ -122,7 +122,7 @@ ul.list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;ga
 .edit{grid-column:1/-1;display:flex;flex-direction:column;gap:10px;border-top:1px dashed var(--line);padding-top:10px;margin-top:6px}
 
 /* próxima parada */
-.next{position:relative;border:1px solid transparent;
+.next,.hl{position:relative;border:1px solid transparent;
   background:linear-gradient(var(--solid),var(--solid)) padding-box,linear-gradient(135deg,var(--accent),var(--accent2)) border-box;
   box-shadow:0 20px 50px -24px var(--glow),var(--shadow)}
 .next .bigaddr{font:600 21px/1.25 var(--display);overflow-wrap:anywhere;letter-spacing:-.01em}
@@ -187,8 +187,29 @@ details summary{cursor:pointer;font:600 15px var(--display);padding:8px 0}
 .pkg.on{background:linear-gradient(135deg,var(--accent),var(--accent2));color:var(--accent-fg);border-color:transparent}
 .checks{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .memo{background:color-mix(in srgb,var(--accent) 10%,transparent);border:1px solid color-mix(in srgb,var(--accent) 35%,transparent);border-radius:14px;padding:12px;font-weight:600;overflow-wrap:anywhere}
-.tools{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.tools button{flex-direction:column;gap:4px;padding:12px 6px;font-size:12.5px;border-radius:16px;background:var(--surface);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.tools{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.step-h{display:flex;align-items:center;gap:10px}
+.step-n{width:30px;height:30px;border-radius:10px;flex:none;display:grid;place-items:center;font:700 15px var(--display);color:var(--accent-fg);background:linear-gradient(135deg,var(--accent),var(--accent2));box-shadow:0 6px 16px -8px var(--glow)}
+.step-h h2{flex:1}
+.today-top{display:flex;align-items:center;gap:16px}
+.ring-box{position:relative;width:84px;height:84px;flex:none}
+.ring{width:84px;height:84px;transform:rotate(-90deg)}
+.ring circle{fill:none;stroke-width:8}
+.ring .bg{stroke:var(--soft)}
+.ring .fg{stroke:var(--accent);stroke-linecap:round;stroke-dasharray:213.6;stroke-dashoffset:213.6;transition:stroke-dashoffset .8s cubic-bezier(.2,.8,.2,1);filter:drop-shadow(0 0 6px var(--glow))}
+.ring-txt{position:absolute;inset:0;display:grid;place-items:center;font:700 17px var(--display);font-variant-numeric:tabular-nums}
+.today-money{display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:center}
+.today-money b{font:700 24px var(--display);letter-spacing:-.02em;display:block}
+.today-mini{cursor:pointer}
+.seg{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -2px;padding:0 2px}
+.seg::-webkit-scrollbar{display:none}
+.seg button{padding:7px 12px;font-size:13px;border-radius:99px;flex:none}
+.recv{padding:8px 10px!important;gap:6px!important}
+.seg button.on{background:linear-gradient(135deg,var(--accent),var(--accent2));color:var(--accent-fg);border-color:transparent}
+.recv{display:flex;flex-direction:column;gap:8px;padding:10px;border-radius:14px;background:var(--soft)}
+.ntf{display:grid;grid-template-columns:1fr auto;gap:4px 10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.ntf .addr{font-size:14px}
+.tools button{flex-direction:column;gap:4px;padding:11px 4px;font-size:11.5px;border-radius:16px;background:var(--surface);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
 .tools .ti{font-size:20px;line-height:1}
 button.retry{border-color:color-mix(in srgb,var(--accent) 50%,transparent);color:var(--accent)}
 
@@ -226,6 +247,7 @@ button.retry{border-color:color-mix(in srgb,var(--accent) 50%,transparent);color
     <div style="min-width:0"><h1>Rota Certa</h1><p class="sub" id="headSub">Monte a rota do dia</p></div>
   </div>
   <button id="themeBtn" class="icon-btn" type="button" aria-label="Mudar tema" title="Tema: automático"></button>
+  <button id="prefsTop" class="icon-btn" type="button" aria-label="Preferências" title="Preferências"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
 </header>
 <div class="wrap" style="padding-top:14px">
   <button id="installBtn" class="primary" type="button" hidden>📲 Instalar na tela inicial</button>
@@ -233,33 +255,25 @@ button.retry{border-color:color-mix(in srgb,var(--accent) 50%,transparent);color
 
   <!-- ============ PLANEJAR ============ -->
   <section id="tab-plan" class="wrap" style="gap:14px">
+    <div id="planToday"></div>
     <div class="card">
-      <h2>Saída</h2>
+      <div class="step-h"><span class="step-n">1</span><h2>Saída</h2></div>
       <label for="start">Ponto de partida</label>
       <div class="row">
         <input id="start" class="grow" placeholder="Endereço de saída (ou use o GPS)">
         <button id="gps" type="button">📍 GPS</button>
       </div>
       <label for="city">Cidade / UF</label>
-      <input id="city" placeholder="Ex.: Campinas, SP">
+      <input id="city" placeholder="Ex.: Cachoeiro de Itapemirim, ES">
       <div class="grid2">
         <div><label for="depart">Hora de saída</label><input id="depart" type="time"></div>
-        <div><label for="svc">Minutos por parada</label><input id="svc" type="number" min="0" max="30" inputmode="numeric"></div>
-      </div>
-      <div class="grid2">
         <div><label for="endMode">Terminar a rota</label><select id="endMode"><option value="">Na última entrega</option><option value="start">No ponto de partida</option><option value="addr">Em outro endereço</option></select></div>
-        <div id="endAddrBox"><label for="endAddr">Endereço final</label><input id="endAddr" placeholder="Ex.: minha casa"></div>
-      </div>
-      <div class="grid2">
-        <div><label for="autoNav">Depois de entregar, abrir</label><select id="autoNav"><option value="waze">Waze</option><option value="gmaps">Google Maps</option><option value="">Nada</option></select></div>
-        <div><label for="walkM">Fazer a pé até</label><select id="walkM"><option value="0">Desligado</option><option value="100">100 m</option><option value="200">200 m</option><option value="300">300 m</option></select></div>
-        <div><label for="speak">Falar em voz alta</label><select id="speak"><option value="1">Ligado</option><option value="">Desligado</option></select></div>
-        <div><label for="arriveM">Aviso de chegada</label><select id="arriveM"><option value="0">Desligado</option><option value="50">A 50 m</option><option value="80">A 80 m</option><option value="150">A 150 m</option></select></div>
+        <div id="endAddrBox" class="full"><label for="endAddr">Endereço final</label><input id="endAddr" placeholder="Ex.: minha casa"></div>
       </div>
     </div>
 
     <div class="card">
-      <h2>Adicionar entregas</h2>
+      <div class="step-h"><span class="step-n">2</span><h2>Pacotes</h2><span class="chip"><span id="cnt">0</span> na lista</span></div>
       <textarea id="addrs" placeholder="Um endereço por linha&#10;Rua das Flores, 120 - Centro&#10;Av. Brasil, 4500, CEP 13070-000&#10;-22.9035, -47.0606"></textarea>
       <div class="row">
         <button id="addBtn" class="primary grow" type="button">Adicionar à lista</button>
@@ -279,25 +293,52 @@ button.retry{border-color:color-mix(in srgb,var(--accent) 50%,transparent);color
         <div class="row"><button id="ocrAdd" class="primary grow" type="button">Adicionar marcados</button><button id="ocrMore" type="button">📷 Outra</button><button id="ocrCancel" type="button">Fechar</button></div>
       </div>
       <p class="status" id="addStatus"></p>
-    </div>
-
-    <div class="card">
-      <div class="row"><h2 class="grow">Paradas (<span id="cnt">0</span>)</h2><button id="clearBtn" class="sm danger" type="button">Limpar tudo</button></div>
-      <p class="hint">Toque em ✏️ para pôr telefone, janela de horário, prioridade ou observação.</p>
+      <div class="row"><span class="lbl grow">Lista de paradas</span><button id="clearBtn" class="sm danger" type="button">Limpar tudo</button></div>
+      <p class="hint">Toque em ✏️ Editar para pôr telefone, janela de horário, prioridade ou observação.</p>
       <ul class="list" id="planList"></ul>
-      <button id="optBtn" class="primary big" type="button">⚡ Otimizar e começar</button>
-      <p class="status" id="optStatus" role="status"></p>
     </div>
 
     <div class="card" id="simCard">
-      <h2>Vale a pena?</h2>
-      <p class="hint">Antes de aceitar a rota: veja quanto sobra depois do combustível e do desgaste do carro (configure na aba Carro).</p>
+      <div class="step-h"><span class="step-n">3</span><h2>Otimizar</h2></div>
+      <p class="hint">Se quiser, veja antes se a rota compensa: o app desconta combustível e desgaste do carro.</p>
       <div class="grid2">
         <div><label for="routePay">Rota paga (total R$)</label><input id="routePay" type="number" step="0.01" inputmode="decimal" placeholder="Vazio = R$ por entrega"></div>
         <div><label for="goalHour">Sua meta R$/hora</label><input id="goalHour" type="number" step="1" inputmode="decimal" placeholder="Ex.: 30"></div>
       </div>
-      <button id="simBtn" class="big" type="button">💡 Calcular se vale a pena</button>
+      <div class="grid2">
+        <button id="simBtn" type="button">💡 Vale a pena?</button>
+        <button id="optBtn" class="primary" type="button">⚡ Otimizar e começar</button>
+      </div>
+      <p class="status" id="optStatus" role="status"></p>
       <div id="simOut" class="wrap" style="gap:10px" hidden></div>
+    </div>
+    <button id="prefsBtn" class="big" type="button">⚙️ Preferências da rota</button>
+  </section>
+
+  <!-- ============ PREFERÊNCIAS ============ -->
+  <section id="tab-prefs" class="wrap" style="gap:14px" hidden>
+    <div class="row"><button id="prefsBack" class="sm" type="button">← Voltar</button></div>
+    <div class="card">
+      <h2>Durante a rota</h2>
+      <div class="grid2">
+        <div><label for="autoNav">Depois de entregar, abrir</label><select id="autoNav"><option value="waze">Waze</option><option value="gmaps">Google Maps</option><option value="">Nada</option></select></div>
+        <div><label for="walkM">Fazer a pé até</label><select id="walkM"><option value="0">Desligado</option><option value="100">100 m</option><option value="200">200 m</option><option value="300">300 m</option></select></div>
+        <div><label for="arriveM">Aviso de chegada</label><select id="arriveM"><option value="0">Desligado</option><option value="50">A 50 m</option><option value="80">A 80 m</option><option value="150">A 150 m</option></select></div>
+        <div><label for="speak">Falar em voz alta</label><select id="speak"><option value="1">Ligado</option><option value="">Desligado</option></select></div>
+        <div><label for="askRecv">Perguntar quem recebeu</label><select id="askRecv"><option value="1">Sim</option><option value="">Não</option></select></div>
+        <div><label for="svc">Minutos em cada parada</label><input id="svc" type="number" min="0" max="30" inputmode="numeric"></div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Mensagem para os clientes</h2>
+      <p class="hint">Usada no botão 📣 Avisar. Escreva {inicio} e {fim} para o horário, {endereco} e {pacote}.</p>
+      <textarea id="msgTpl" style="min-height:120px"></textarea>
+      <button id="msgReset" class="sm" type="button" style="align-self:flex-start">Voltar ao texto padrão</button>
+    </div>
+    <div class="card">
+      <h2>Aparência</h2>
+      <label for="themeSel">Tema</label>
+      <select id="themeSel"><option value="">Automático (segue o celular)</option><option value="dark">Escuro</option><option value="light">Claro (melhor no sol)</option></select>
     </div>
   </section>
 
@@ -308,9 +349,15 @@ button.retry{border-color:color-mix(in srgb,var(--accent) 50%,transparent);color
       <p class="hint">Adicione as entregas na aba Planejar e toque em Otimizar rota. A ordem, a previsão de chegada e os botões de navegação aparecem aqui.</p>
     </div>
     <div id="routeBody" class="wrap" style="gap:14px" hidden>
-      <div class="card">
-        <div class="row"><b class="grow" id="progTxt"></b><span class="meta" id="endEta"></span></div>
-        <div class="progress"><div id="progBar"></div></div>
+      <div class="card today">
+        <div class="today-top">
+          <div class="ring-box"><svg class="ring" viewBox="0 0 80 80" aria-hidden="true"><circle class="bg" cx="40" cy="40" r="34"/><circle class="fg" id="ringFg" cx="40" cy="40" r="34"/></svg><span class="ring-txt" id="ringTxt">0/0</span></div>
+          <div style="min-width:0;display:flex;flex-direction:column;gap:2px"><span class="lbl">Hoje</span><b id="progTxt" style="font:600 17px var(--display)"></b><span class="meta" id="endEta"></span></div>
+        </div>
+        <div class="today-money">
+          <div><b id="tNet">R$ 0</b><span class="hint">lucro até agora</span></div>
+          <div style="display:flex;flex-direction:column;gap:6px;min-width:0"><div class="progress"><div id="tGoalBar"></div></div><span class="hint" id="tGoalTxt"></span></div>
+        </div>
         <div class="stats">
           <div><b id="stKm">–</b><span id="stKmLbl">km restantes</span></div>
           <div><b id="stTime">–</b><span>tempo restante</span></div>
@@ -323,10 +370,12 @@ button.retry{border-color:color-mix(in srgb,var(--accent) 50%,transparent);color
       <div class="tools">
         <button id="reoptBtn" type="button"><span class="ti">🔄</span>Reotimizar</button>
         <button id="quickBtn" type="button"><span class="ti">＋</span>Parada</button>
-        <button id="findBtn" type="button"><span class="ti">🔎</span>Achar pacote</button>
+        <button id="findBtn" type="button"><span class="ti">🔎</span>Achar</button>
         <button id="loadBtn" type="button"><span class="ti">📦</span>Carga</button>
         <button id="revBtn" type="button"><span class="ti">⇅</span>Inverter</button>
         <button id="sosBtn" type="button"><span class="ti">🛡️</span>Localização</button>
+        <button id="notifyBtn" type="button"><span class="ti">📣</span>Avisar</button>
+        <button id="prefsTool" type="button"><span class="ti">⚙️</span>Ajustes</button>
       </div>
       <div id="quickCard" class="card" hidden>
         <h2>Adicionar parada no meio da rota</h2>
@@ -354,6 +403,7 @@ button.retry{border-color:color-mix(in srgb,var(--accent) 50%,transparent);color
     <div class="card">
       <h2>Ganhos de hoje</h2>
       <div class="grid2">
+        <div class="full"><label for="goalDay">Meta de lucro do dia R$</label><input id="goalDay" type="number" step="1" inputmode="decimal" placeholder="Ex.: 200"></div>
         <div><label for="perPkg">R$ por entrega</label><input id="perPkg" type="number" step="0.01" inputmode="decimal" placeholder="Ex.: 4,50"></div>
         <div><label for="fixed">R$ fixo do dia</label><input id="fixed" type="number" step="0.01" inputmode="decimal" placeholder="Ex.: 0"></div>
         <div><label for="kmL">Carro faz (km/l)</label><input id="kmL" type="number" step="0.1" inputmode="decimal"></div>
@@ -487,7 +537,7 @@ function hav(a, b) { const R = 6371, r = x => x * Math.PI / 180, dLa = r(b.lat -
 
 /* ---------- estado ---------- */
 const DEF = { set: { start: '', city: '', depart: '', svc: '2', round: false, perPkg: '', fixed: '', kmL: '10', fuel: '6.00', other: '', extraKm: '',
-    routePay: '', goalHour: '', autoNav: 'waze', walkM: '200', arriveM: '80', theme: '', endMode: '', endAddr: '', safeContact: '', speak: '1', odo: '', oilR: '', oilKm: '', tireR: '', tireKm: '', carVal: '', depPct: '', maintYear: '', fixedYear: '', kmYear: '' },
+    routePay: '', goalHour: '', autoNav: 'waze', walkM: '200', arriveM: '80', theme: '', endMode: '', endAddr: '', safeContact: '', speak: '1', askRecv: '1', goalDay: '', msgTpl: '', odo: '', oilR: '', oilKm: '', tireR: '', tireKm: '', carVal: '', depPct: '', maintYear: '', fixedYear: '', kmYear: '' },
   startCoord: null, endCoord: null, stops: [], route: null, day: null, hist: [], geo: {}, fuel: [], risk: [], memo: [], lastBackup: 0,
   maint: [ { id: 'oleo', name: 'Troca de óleo e filtro', every: 5000, last: '' }, { id: 'rodizio', name: 'Rodízio e alinhamento', every: 10000, last: '' },
     { id: 'ar', name: 'Filtro de ar', every: 10000, last: '' }, { id: 'freio', name: 'Pastilhas de freio', every: 20000, last: '' }, { id: 'correia', name: 'Correia dentada', every: 50000, last: '' } ] };
@@ -512,12 +562,13 @@ async function shrink(file) { const img = await createImageBitmap(file); const k
   return new Promise(r => c.toBlob(r, 'image/jpeg', .72)); }
 
 /* ---------- abas ---------- */
-let wake;
+let wake, lastTab = 'plan';
 function showTab(t) {
   document.querySelectorAll('nav.tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === t));
-  const TABS = ['plan', 'route', 'money', 'car'], SUB = { plan: 'Monte a rota do dia', route: 'Entregas em andamento', money: 'Quanto sobrou no bolso', car: 'Custos e manutenção' };
+  const TABS = ['plan', 'route', 'money', 'car', 'prefs'], SUB = { plan: 'Monte a rota do dia', route: 'Entregas em andamento', money: 'Quanto sobrou no bolso', car: 'Custos e manutenção', prefs: 'Preferências' };
+  if (t !== 'prefs') lastTab = t;
   TABS.forEach(x => { const sec = $('#tab-' + x); const was = sec.hidden; sec.hidden = x !== t; if (x === t && was) { sec.classList.remove('enter'); void sec.offsetWidth; sec.classList.add('enter'); } });
-  $('nav.tabs').style.setProperty('--i', TABS.indexOf(t)); $('#headSub').textContent = SUB[t];
+  $('nav.tabs').style.setProperty('--i', TABS.indexOf(t)); $('nav.tabs .ind').style.opacity = t === 'prefs' ? 0 : 1; $('#headSub').textContent = SUB[t];
   try { navigator.vibrate && navigator.vibrate(8); } catch (e) {}
   setTimeout(syncWatch, 0);
   if (t === 'car') renderCar();
@@ -531,7 +582,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && !$
 document.querySelectorAll('nav.tabs button').forEach(b => b.onclick = () => showTab(b.dataset.tab));
 
 /* ---------- campos de configuração ---------- */
-['start', 'city', 'depart', 'svc', 'perPkg', 'fixed', 'kmL', 'fuel', 'other', 'extraKm', 'routePay', 'goalHour', 'autoNav', 'walkM', 'arriveM', 'speak',
+['start', 'city', 'depart', 'svc', 'perPkg', 'fixed', 'kmL', 'fuel', 'other', 'extraKm', 'routePay', 'goalHour', 'autoNav', 'walkM', 'arriveM', 'speak', 'askRecv', 'goalDay',
  'odo', 'oilR', 'oilKm', 'tireR', 'tireKm', 'carVal', 'depPct', 'maintYear', 'fixedYear', 'kmYear'].forEach(k => {
   const i = $('#' + k); i.value = S.set[k];
   i.addEventListener('input', () => { S.set[k] = i.value; if (k === 'start') S.startCoord = null; save();
@@ -682,6 +733,7 @@ function editor(s, after) {
   return box;
 }
 function renderPlan() {
+  renderPlanToday();
   const ul = $('#planList'); ul.replaceChildren();
   const list = S.stops.filter(s => s.st === 'pending');
   $('#cnt').textContent = list.length;
@@ -939,8 +991,9 @@ function finish(s, st, reason, quiet, plus) {
   s.km = e ? e.leg : S.route ? legM(prevStop, s.id)[0] / 1000 : 0;
   if (S.route && e) S.route.park = e.walk ? L.walk[s.id] : s.id;
   s.st = st; s.reason = reason || ''; s.at = Date.now() + (plus || 0);
+  if (st === 'done' && S.set.askRecv) s.recv = { who: recv.who, name: recv.name.trim() }; else delete s.recv;
   if (!S.day) S.day = { start: Date.now() };
-  if (!quiet) { save(); renderRoute(); }
+  if (!quiet) { recv = { who: 'Cliente', name: '' }; save(); renderRoute(); }
 }
 function retryLater(list) {
   const ids = list.map(s => s.id);
@@ -958,7 +1011,7 @@ function goNext(prev) { // abre a navegação na próxima parada (precisa rodar 
   if (!S.set.autoNav) return;
   window.open(S.set.autoNav === 'waze' ? navW(nx) : navG(nx), '_blank');
 }
-function finishMany(list, st, reason) { list.forEach((s, i) => finish(s, st, reason, true, i)); save(); renderRoute(); }
+function finishMany(list, st, reason) { list.forEach((s, i) => finish(s, st, reason, true, i)); recv = { who: 'Cliente', name: '' }; save(); renderRoute(); }
 function undo(s) { s.st = 'pending'; s.reason = ''; s.at = null; s.km = 0; if (S.route) delete S.route.park; save(); renderRoute(); }
 async function addPhoto(s) {
   const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.capture = 'environment';
@@ -972,8 +1025,9 @@ function renderRoute() {
   const L = live();
   $('#routeEmpty').hidden = !!L; $('#routeBody').hidden = !L; if (!L) return;
   const total = L.all.length, nd = L.done.length;
-  $('#progTxt').textContent = nd + ' de ' + total + ' concluídas';
-  $('#progBar').style.width = (total ? nd / total * 100 : 0) + '%';
+  $('#progTxt').textContent = nd + ' de ' + total + ' entregas · faltam ' + L.pend.length;
+  $('#ringTxt').textContent = nd + '/' + total; $('#ringFg').style.strokeDashoffset = 213.6 * (1 - (total ? nd / total : 0));
+  renderTodayMoney();
   $('#endEta').textContent = L.pend.length ? 'termina ~' + hhmm(L.end) : '';
   $('#stKm').textContent = km1(L.km); $('#stKmLbl').textContent = S.route.road ? 'km restantes' : 'km restantes (estimado)';
   $('#stTime').textContent = L.pend.length ? dur((L.end - Math.max(Date.now(), S.route.at)) / 1000) : '–';
@@ -999,13 +1053,14 @@ function renderRoute() {
     if (e.walk) c.append(el('div', 'walk', '🚶 Vá a pé: o carro está a poucos passos. Leve o pacote #' + grp.map(s => s.n).join(', #') + '.'));
     else if (onFoot.length) { const far = Math.max(...onFoot.map(x => Math.round(hav(nx, x) * 1000)));
       c.append(el('div', 'walk', '🅿️ Estacione aqui e faça a pé mais ' + onFoot.length + ' entrega' + (onFoot.length > 1 ? 's' : '') + ' (até ' + far + ' m). Já leve: #' + [...grp, ...onFoot].map(s => s.n).join(', #'))); }
+    if (S.set.askRecv) c.append(recvUI(() => renderRoute()));
     const a = el('div', 'acts');
     a.append(link('Waze', navW(nx), 'primary'), link('Google Maps', navG(nx), 'primary'));
     a.append(btn(grp.length > 1 ? '✓ Entregar todos (' + grp.length + ')' : '✓ Entregue', () => { finishMany(grp, 'done'); goNext(grp); }, ''),
       btn(grp.length > 1 ? '✗ Nenhum entregue' : '✗ Não entregue', () => { failFor = grp.map(s => s.id); renderRoute(); }, 'danger'));
     a.append(btn(nx.photo ? '📷 Trocar foto' : '📷 Foto comprovante', () => addPhoto(nx), ''), btn(nx.note ? '📝 Editar nota' : '📝 Anotar', () => { noteFor = nx.id; renderRoute(); }, ''));
     if (nx.phone) { const d = phoneDigits(nx.phone);
-      a.append(link('Avisar cliente', 'https://wa.me/' + d + '?text=' + encodeURIComponent('Olá! Sou o entregador do seu pedido. Devo chegar por volta de ' + hhmm(e.t) + '. Endereço: ' + nx.addr), ''));
+      a.append(link('📣 Avisar cliente', 'https://wa.me/' + d + '?text=' + encodeURIComponent(notifyText(nx, e)), ''));
       a.append(link('📞 Ligar', 'tel:+' + d, '')); }
     c.append(a);
     if (grp.length > 1) { const g = el('div', 'grp'); g.append(el('span', 'lbl', 'Um por um'));
@@ -1046,7 +1101,7 @@ function renderRoute() {
   const dl = $('#doneList'); dl.replaceChildren(); $('#doneCnt').textContent = L.done.length;
   [...L.done].reverse().forEach(s => {
     const li = el('li', 'item ' + s.st);
-    li.append(el('div', 'num', s.n || '•'), el('div', 'addr', s.addr), el('div', 'meta', (s.st === 'done' ? 'Entregue' : 'Não entregue: ' + s.reason) + ' às ' + hhmm(s.at)));
+    li.append(el('div', 'num', s.n || '•'), el('div', 'addr', s.addr), el('div', 'meta', (s.st === 'done' ? 'Entregue' + (s.recv ? ' · ' + s.recv.who + (s.recv.name ? ' (' + s.recv.name + ')' : '') : '') : 'Não entregue: ' + s.reason) + ' às ' + hhmm(s.at)));
     const a = el('div', 'acts'); a.append(btn('Desfazer', () => undo(s)), btn(s.photo ? '📷 Trocar foto' : '📷 Foto', () => addPhoto(s)));
     if (s.photo) { const img = el('img', 'thumb'); img.alt = 'Comprovante'; getPhoto(s.id).then(b => { if (b) img.src = URL.createObjectURL(b); }); a.prepend(img); }
     li.append(a); dl.append(li);
@@ -1129,8 +1184,8 @@ $('#copyBtn').onclick = () => { const t = summaryText(money());
   navigator.clipboard.writeText(t).then(() => status('#moneyStatus', 'Resumo copiado.'), () => status('#moneyStatus', t)); };
 $('#csvBtn').onclick = () => {
   const q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
-  const rows = [['Pacote', 'Endereço', 'Situação', 'Motivo', 'Horário', 'Km', 'Telefone', 'Observação', 'Foto', 'Tentativas']];
-  S.stops.slice().sort((a, b) => (a.n || 999) - (b.n || 999)).forEach(s => rows.push([s.n || '', s.addr, s.st === 'done' ? 'Entregue' : s.st === 'failed' ? 'Não entregue' : 'Pendente', s.reason, s.at ? hhmm(s.at) : '', s.km ? km1(s.km) : '', s.phone, s.note, s.photo ? 'sim' : '', s.tries || 1]));
+  const rows = [['Pacote', 'Endereço', 'Situação', 'Motivo', 'Horário', 'Km', 'Telefone', 'Observação', 'Foto', 'Tentativas', 'Recebido por', 'Nome de quem recebeu']];
+  S.stops.slice().sort((a, b) => (a.n || 999) - (b.n || 999)).forEach(s => rows.push([s.n || '', s.addr, s.st === 'done' ? 'Entregue' : s.st === 'failed' ? 'Não entregue' : 'Pendente', s.reason, s.at ? hhmm(s.at) : '', s.km ? km1(s.km) : '', s.phone, s.note, s.photo ? 'sim' : '', s.tries || 1, s.recv ? s.recv.who : '', s.recv ? s.recv.name : '']));
   const blob = new Blob(['﻿' + rows.map(r => r.map(q).join(';')).join('\n')], { type: 'text/csv' });
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'entregas-' + new Date().toISOString().slice(0, 10) + '.csv'; a.click();
 };
@@ -1189,6 +1244,7 @@ function showArrive(grp) {
   if (nx.note) parts.push(el('div', 'memo', '📝 ' + nx.note));
   speak('Você chegou. ' + (many ? grp.length + ' pacotes: ' : 'Pacote ') + grp.map(s => s.n).join(', ') + ', ' + spotOf(nx) + '.' + (nx.note ? ' Atenção: ' + nx.note + '.' : ''));
   if (many) parts.push(el('p', 'hint', many ? grp.length + ' pacotes neste endereço.' : ''));
+  if (S.set.askRecv) { const holder = el('div'); const draw = () => holder.replaceChildren(recvUI(draw)); draw(); parts.push(holder); }
   const a = el('div', 'acts');
   a.append(btn(many ? '✓ Entregar todos (' + grp.length + ')' : '✓ Entregue', () => { closeSheet(); finishMany(grp, 'done'); goNext(grp); }, 'primary wide'),
     btn('✗ Não entregue', () => { closeSheet(); failFor = grp.map(s => s.id); renderRoute(); $('#nextCard').scrollIntoView({ block: 'start' }); }, 'danger'),
@@ -1209,6 +1265,65 @@ function showLeft(s, L) {
 }
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#sheet').hidden) closeSheet(); });
 
+/* ---------- hoje ---------- */
+function renderTodayMoney() {
+  const m = money(), g = num(S.set.goalDay);
+  $('#tNet').textContent = brl(m.net); $('#tNet').className = m.net < 0 ? 'neg' : '';
+  $('#tGoalBar').style.width = (g > 0 ? Math.max(0, Math.min(1, m.net / g)) * 100 : 0) + '%';
+  $('#tGoalTxt').textContent = g > 0 ? (m.net >= g ? '🎯 Meta de ' + brl(g) + ' batida!' : 'Meta do dia ' + brl(g) + ': faltam ' + brl(g - m.net)) : 'Defina uma meta do dia na aba Ganhos';
+}
+function renderPlanToday() {
+  const box = $('#planToday'); box.replaceChildren(); const L = live(); if (!L || (!L.pend.length && !L.done.length)) return;
+  const m = money(), nx = L.pend[0], c = el('div', 'card today-mini hl'); c.setAttribute('role', 'button'); c.tabIndex = 0;
+  const top = el('div', 'row'); top.append(el('b', 'grow', '🧭 Rota em andamento: ' + L.done.length + ' de ' + L.all.length), el('span', 'chip', brl(m.net)));
+  c.append(top, el('span', 'hint', nx ? 'Próxima: #' + nx.n + ' · ' + nx.addr : 'Todas as paradas concluídas.'), btn('Abrir a rota', () => showTab('route'), 'primary'));
+  c.onclick = e => { if (e.target === c) showTab('route'); }; box.append(c);
+}
+
+/* ---------- quem recebeu ---------- */
+const RECV = ['Cliente', 'Porteiro', 'Vizinho', 'Familiar', 'Outro'];
+let recv = { who: 'Cliente', name: '' };
+function recvUI(redraw) {
+  const box = el('div', 'recv'); box.append(el('span', 'lbl', 'Quem recebeu'));
+  const seg = el('div', 'seg');
+  RECV.forEach(w => { const b = btn(w, () => { recv.who = w; redraw(); }, w === recv.who ? 'on' : ''); b.setAttribute('aria-pressed', w === recv.who); seg.append(b); });
+  box.append(seg);
+  if (recv.who !== 'Cliente') { const i = el('input'); i.placeholder = 'Nome de quem recebeu (opcional)'; i.value = recv.name; i.oninput = () => recv.name = i.value; box.append(i); }
+  return box;
+}
+
+/* ---------- avisar clientes ---------- */
+const MSG_DEF = 'Olá! Aqui é o entregador do seu pedido. Hoje a entrega em {endereco} deve chegar entre {inicio} e {fim}. Se não tiver ninguém para receber, me avise por aqui, por favor. Obrigado!';
+function notifyText(s, e) {
+  const q = 15 * 60000, start = Math.floor((e.t - 20 * 60000) / q) * q, end = start + 60 * 60000;
+  return (S.set.msgTpl || MSG_DEF).replace(/\{inicio\}/g, hhmm(start)).replace(/\{fim\}/g, hhmm(end))
+    .replace(/\{endereco\}/g, s.addr.replace(/-?\d{1,2}\.\d{3,}\s*[,; ]\s*-?\d{1,3}\.\d{3,}/g, '').trim()).replace(/\{pacote\}/g, '#' + s.n);
+}
+function showNotify() {
+  const L = live(); if (!L) return;
+  const list = L.pend.filter(s => s.phone), t = el('h2', null, '📣 Avisar os clientes'); t.id = 'sheetTitle';
+  const body = [t];
+  if (!list.length) { body.push(el('p', 'hint', 'Nenhuma parada pendente tem telefone. Coloque o telefone em Planejar → ✏️ Editar.'), btn('Fechar', closeSheet, 'wide')); sheet(body); return; }
+  body.push(el('p', 'hint', 'Toque em Enviar em cada um: o WhatsApp abre com a mensagem pronta e o horário previsto. O WhatsApp não deixa mandar para todos de uma vez.'));
+  const box = el('div');
+  list.forEach(s => { const e = L.eta[s.id], row = el('div', 'ntf');
+    const info = el('div'); info.style.minWidth = '0'; info.append(el('div', 'addr', '#' + s.n + ' · ' + s.addr), el('div', 'meta', notifyText(s, e).match(/\d\d:\d\d/g)?.slice(0, 2).join(' – ') || ''));
+    const a = link(s.notified ? 'Enviado ✓' : 'Enviar', 'https://wa.me/' + phoneDigits(s.phone) + '?text=' + encodeURIComponent(notifyText(s, e)), s.notified ? 'sm' : 'sm primary');
+    a.addEventListener('click', () => { s.notified = Date.now(); save(); a.textContent = 'Enviado ✓'; a.className = 'btn sm'; });
+    row.append(info, a); box.append(row); });
+  body.push(box, btn('Fechar', closeSheet, 'wide')); sheet(body);
+}
+$('#notifyBtn').onclick = showNotify;
+
+/* ---------- preferências ---------- */
+$('#prefsBtn').onclick = $('#prefsTop').onclick = $('#prefsTool').onclick = () => showTab('prefs');
+$('#prefsBack').onclick = () => showTab(lastTab || 'plan');
+$('#msgTpl').value = S.set.msgTpl || MSG_DEF;
+$('#msgTpl').addEventListener('input', () => { S.set.msgTpl = $('#msgTpl').value.trim() === MSG_DEF ? '' : $('#msgTpl').value; save(); });
+$('#msgReset').onclick = () => { S.set.msgTpl = ''; $('#msgTpl').value = MSG_DEF; save(); };
+$('#themeSel').value = S.set.theme || '';
+$('#themeSel').onchange = () => { S.set.theme = $('#themeSel').value; save(); applyTheme(); };
+
 /* ---------- conferência antes de sair ---------- */
 const CHECKS = [['fuel', '⛽ Combustível pro dia'], ['charge', '🔋 Celular carregando'], ['mount', '📱 Suporte firme'], ['pen', '🖊️ Pacotes numerados']];
 let leaveArm = 0;
@@ -1217,7 +1332,7 @@ function renderCheck(L) {
   const R = S.route; if (!R || R.checked || L.done.length || !L.pend.length) return;
   R.loaded = R.loaded || {}; R.chk = R.chk || {};
   const all = L.all.filter(s => s.st === 'pending').sort((a, b) => (a.n || 0) - (b.n || 0)), got = all.filter(s => R.loaded[s.id]).length;
-  const c = el('div', 'card next'); c.append(el('h2', null, '📋 Conferência antes de sair'),
+  const c = el('div', 'card hl'); c.append(el('h2', null, '📋 Conferência antes de sair'),
     el('p', 'hint', 'Toque em cada número quando achar o pacote no carro. Assim nenhum fica no galpão.'));
   const prog = el('div', 'row'); prog.append(el('b', 'grow', 'Conferidos: ' + got + ' de ' + all.length));
   prog.append(btn(got === all.length ? 'Desmarcar todos' : 'Marcar todos', () => { const on = got !== all.length; all.forEach(s => on ? R.loaded[s.id] = 1 : delete R.loaded[s.id]); save(); renderRoute(); }, 'sm'));
@@ -1233,7 +1348,10 @@ function renderCheck(L) {
     R.checked = true; save(); renderRoute(); status('#routeStatus', 'Boa! Rota liberada.'); const nx = live().pend[0]; if (nx) sayNext(nx, live(), true);
   }, miss.length ? 'big' : 'primary big');
   const skip = btn('Pular conferência', () => { R.checked = true; save(); renderRoute(); }, 'sm'); skip.style.alignSelf = 'flex-start';
-  c.append(prog, bar, pk, el('span', 'lbl', 'Checklist'), ck, go, skip); box.append(c);
+  const withPhone = all.filter(s => s.phone).length;
+  c.append(prog, bar, pk, el('span', 'lbl', 'Checklist'), ck);
+  if (withPhone) c.append(btn('📣 Avisar os clientes (' + withPhone + ' com telefone)', showNotify, ''));
+  c.append(go, skip); box.append(c);
 }
 
 /* ---------- voz ---------- */
@@ -1482,7 +1600,7 @@ function applyTheme() {
   const b = $('#themeBtn'); b.innerHTML = TICON[t]; const lab = THEMES.find(x => x[0] === t)[1]; b.title = 'Tema: ' + lab; b.setAttribute('aria-label', 'Tema: ' + lab + '. Toque para mudar.');
   if (map && layer) { drawMap.sig = null; renderRoute(); }
 }
-$('#themeBtn').onclick = () => { const i = THEMES.findIndex(x => x[0] === (S.set.theme || '')); S.set.theme = THEMES[(i + 1) % 3][0]; save(); applyTheme();
+$('#themeBtn').onclick = () => { const i = THEMES.findIndex(x => x[0] === (S.set.theme || '')); S.set.theme = THEMES[(i + 1) % 3][0]; $('#themeSel').value = S.set.theme; save(); applyTheme();
   status('#optStatus', 'Tema ' + THEMES.find(x => x[0] === S.set.theme)[1] + '.'); };
 matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', applyTheme);
 applyTheme();
