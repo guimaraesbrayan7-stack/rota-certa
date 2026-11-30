@@ -209,6 +209,21 @@ details summary{cursor:pointer;font:600 15px var(--display);padding:8px 0}
 .recv{display:flex;flex-direction:column;gap:8px;padding:10px;border-radius:14px;background:var(--soft)}
 .ntf{display:grid;grid-template-columns:1fr auto;gap:4px 10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
 .ntf .addr{font-size:14px}
+.wx{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;background:var(--soft);font-weight:600;font-size:14px}
+.wx .wi{font-size:24px;line-height:1}
+.wx>div{min-width:0;flex:1;overflow-wrap:anywhere}
+.wx.rain{background:color-mix(in srgb,var(--accent2) 14%,transparent);border:1px solid color-mix(in srgb,var(--accent2) 35%,transparent)}
+.wx.storm{background:color-mix(in srgb,var(--warn) 16%,transparent);border:1px solid color-mix(in srgb,var(--warn) 40%,transparent)}
+.wx small{display:block;font-weight:500;color:var(--muted);font-size:12px}
+.onb{z-index:1600}
+.onb h1{font:700 clamp(26px,7vw,34px)/1.15 var(--display);letter-spacing:-.02em}
+.onb .lead{font-size:16px;color:var(--muted);margin:0}
+.onb .d-main{gap:14px}
+.dots{display:flex;gap:6px;align-items:center}
+.dots i{width:8px;height:8px;border-radius:9px;background:var(--line);transition:width .3s,background .3s}
+.dots i.on{width:24px;background:linear-gradient(90deg,var(--accent),var(--accent2))}
+.onb-nav{display:grid;grid-template-columns:1fr 2fr;gap:10px}
+.onb-nav button{min-height:58px;font-size:17px;border-radius:18px}
 .vehsel{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .vehsel button{flex-direction:column;gap:4px;font-size:30px;padding:14px;border-radius:18px}
 .vehsel button span{font:600 15px var(--display)}
@@ -295,6 +310,7 @@ button.retry{border-color:color-mix(in srgb,var(--accent) 50%,transparent);color
   <!-- ============ PLANEJAR ============ -->
   <section id="tab-plan" class="wrap" style="gap:14px">
     <div id="planToday"></div>
+    <div id="wxPlan" class="wx" hidden></div>
     <div class="card">
       <div class="step-h"><span class="step-n">1</span><h2>Saída</h2></div>
       <label for="start">Ponto de partida</label>
@@ -364,6 +380,7 @@ button.retry{border-color:color-mix(in srgb,var(--accent) 50%,transparent);color
         <div><label for="walkM">Fazer a pé até</label><select id="walkM"><option value="0">Desligado</option><option value="100">100 m</option><option value="200">200 m</option><option value="300">300 m</option></select></div>
         <div><label for="arriveM">Aviso de chegada</label><select id="arriveM"><option value="0">Desligado</option><option value="50">A 50 m</option><option value="80">A 80 m</option><option value="150">A 150 m</option></select></div>
         <div><label for="speak">Falar em voz alta</label><select id="speak"><option value="1">Ligado</option><option value="">Desligado</option></select></div>
+        <div><label for="rainAlert">Aviso de chuva</label><select id="rainAlert"><option value="1">Ligado</option><option value="">Desligado</option></select></div>
         <div><label for="askRecv">Perguntar quem recebeu</label><select id="askRecv"><option value="1">Sim</option><option value="">Não</option></select></div>
         <div><label for="carAuto">Modo direção ao sair</label><select id="carAuto"><option value="1">Entrar sozinho</option><option value="">Só quando eu tocar</option></select></div>
         <div><label for="svc">Minutos em cada parada</label><input id="svc" type="number" min="0" max="30" inputmode="numeric"></div>
@@ -376,7 +393,8 @@ button.retry{border-color:color-mix(in srgb,var(--accent) 50%,transparent);color
       <button id="msgReset" class="sm" type="button" style="align-self:flex-start">Voltar ao texto padrão</button>
     </div>
     <div class="card">
-      <h2>Aparência</h2>
+      <h2>Aparência e ajuda</h2>
+      <button id="onbAgain" class="sm" type="button" style="align-self:flex-start">👋 Rever as boas-vindas</button>
       <label for="themeSel">Tema</label>
       <select id="themeSel"><option value="">Automático (segue o celular)</option><option value="dark">Escuro</option><option value="light">Claro (melhor no sol)</option></select>
     </div>
@@ -394,6 +412,7 @@ button.retry{border-color:color-mix(in srgb,var(--accent) 50%,transparent);color
           <div class="ring-box"><svg class="ring" viewBox="0 0 80 80" aria-hidden="true"><circle class="bg" cx="40" cy="40" r="34"/><circle class="fg" id="ringFg" cx="40" cy="40" r="34"/></svg><span class="ring-txt" id="ringTxt">0/0</span></div>
           <div style="min-width:0;display:flex;flex-direction:column;gap:2px"><span class="lbl">Hoje</span><b id="progTxt" style="font:600 17px var(--display)"></b><span class="meta" id="endEta"></span></div>
         </div>
+        <div id="wxLine" class="wx" hidden></div>
         <div class="today-money">
           <div><b id="tNet">R$ 0</b><span class="hint">lucro até agora</span></div>
           <div style="display:flex;flex-direction:column;gap:6px;min-width:0"><div class="progress"><div id="tGoalBar"></div></div><span class="hint" id="tGoalTxt"></span></div>
@@ -553,6 +572,7 @@ button.retry{border-color:color-mix(in srgb,var(--accent) 50%,transparent);color
   </section>
 </div>
 
+<div id="onb" class="drive onb" role="dialog" aria-modal="true" aria-label="Boas-vindas" hidden><div class="drive-in" id="onbIn"></div></div>
 <div id="drive" class="drive" role="dialog" aria-modal="true" aria-label="Modo direção" hidden><div class="drive-in" id="driveIn"></div></div>
 <div id="sheet" class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" hidden><div class="sheet-in" id="sheetIn"></div></div>
 
@@ -586,7 +606,7 @@ function hav(a, b) { const R = 6371, r = x => x * Math.PI / 180, dLa = r(b.lat -
 
 /* ---------- estado ---------- */
 const DEF = { set: { start: '', city: '', depart: '', svc: '2', round: false, perPkg: '', fixed: '', kmL: '10', fuel: '6.00', other: '', extraKm: '',
-    routePay: '', goalHour: '', autoNav: 'waze', walkM: '200', arriveM: '80', theme: '', endMode: '', endAddr: '', safeContact: '', speak: '1', carAuto: '1', askRecv: '1', vehicle: 'car', goalDay: '', msgTpl: '', odo: '', oilR: '', oilKm: '', tireR: '', tireKm: '', carVal: '', depPct: '', maintYear: '', fixedYear: '', kmYear: '' },
+    routePay: '', goalHour: '', autoNav: 'waze', walkM: '200', arriveM: '80', theme: '', endMode: '', endAddr: '', safeContact: '', speak: '1', carAuto: '1', askRecv: '1', vehicle: 'car', rainAlert: '1', goalDay: '', msgTpl: '', odo: '', oilR: '', oilKm: '', tireR: '', tireKm: '', carVal: '', depPct: '', maintYear: '', fixedYear: '', kmYear: '' },
   startCoord: null, endCoord: null, stops: [], route: null, day: null, hist: [], geo: {}, fuel: [], risk: [], memo: [], lastBackup: 0,
   maint: [ { id: 'oleo', name: 'Troca de óleo e filtro', every: 5000, last: '' }, { id: 'rodizio', name: 'Rodízio e alinhamento', every: 10000, last: '' },
     { id: 'ar', name: 'Filtro de ar', every: 10000, last: '' }, { id: 'freio', name: 'Pastilhas de freio', every: 20000, last: '' }, { id: 'correia', name: 'Correia dentada', every: 50000, last: '' } ] };
@@ -631,7 +651,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && !$
 document.querySelectorAll('nav.tabs button').forEach(b => b.onclick = () => showTab(b.dataset.tab));
 
 /* ---------- campos de configuração ---------- */
-['start', 'city', 'depart', 'svc', 'perPkg', 'fixed', 'kmL', 'fuel', 'other', 'extraKm', 'routePay', 'goalHour', 'autoNav', 'walkM', 'arriveM', 'speak', 'askRecv', 'goalDay', 'carAuto',
+['start', 'city', 'depart', 'svc', 'perPkg', 'fixed', 'kmL', 'fuel', 'other', 'extraKm', 'routePay', 'goalHour', 'autoNav', 'walkM', 'arriveM', 'speak', 'askRecv', 'goalDay', 'carAuto', 'rainAlert',
  'odo', 'oilR', 'oilKm', 'tireR', 'tireKm', 'carVal', 'depPct', 'maintYear', 'fixedYear', 'kmYear'].forEach(k => {
   const i = $('#' + k); i.value = S.set[k];
   i.addEventListener('input', () => { S.set[k] = i.value; if (k === 'start') S.startCoord = null; save();
@@ -782,7 +802,7 @@ function editor(s, after) {
   return box;
 }
 function renderPlan() {
-  renderPlanToday();
+  renderPlanToday(); renderWx();
   const ul = $('#planList'); ul.replaceChildren();
   const list = S.stops.filter(s => s.st === 'pending');
   $('#cnt').textContent = list.length;
@@ -1077,7 +1097,7 @@ function renderRoute() {
   const total = L.all.length, nd = L.done.length;
   $('#progTxt').textContent = nd + ' de ' + total + ' entregas · faltam ' + L.pend.length;
   $('#ringTxt').textContent = nd + '/' + total; $('#ringFg').style.strokeDashoffset = 213.6 * (1 - (total ? nd / total : 0));
-  renderTodayMoney();
+  renderTodayMoney(); renderWx();
   $('#endEta').textContent = L.pend.length ? 'termina ~' + hhmm(L.end) : '';
   $('#stKm').textContent = km1(L.km); $('#stKmLbl').textContent = S.route.road ? 'km restantes' : 'km restantes (estimado)';
   $('#stTime').textContent = L.pend.length ? dur((L.end - Math.max(Date.now(), S.route.at)) / 1000) : '–';
@@ -1638,6 +1658,99 @@ $('#bkFile').onchange = async e => {
   } catch (err) { status('#bkStatus', 'Esse arquivo não é um backup do Rota Certa.', true); }
 };
 
+/* ---------- previsão de chuva (Open-Meteo, gratuito) ---------- */
+let wxBusy = false, wxFail = 0;
+function wxPoint() { const L = S.route && live(); return lastPos || (L && L.pend[0]) || S.route?.origin || S.startCoord || null; }
+async function wxGet(p) {
+  const c = S.wx; if (c && Date.now() - c.ts < 30 * 60000 && hav(c, p) < 8) return c;
+  if (wxBusy || Date.now() - wxFail < 10 * 60000) return c || null; wxBusy = true;
+  try {
+    const r = await fetch('https://api.open-meteo.com/v1/forecast?latitude=' + p.lat.toFixed(3) + '&longitude=' + p.lng.toFixed(3) +
+      '&hourly=precipitation_probability,precipitation,weather_code&forecast_days=2&timeformat=unixtime&timezone=auto');
+    const j = await r.json(); if (!j.hourly || !j.hourly.time) throw new Error(j.reason || 'sem previsão');
+    const h = j.hourly; S.wx = { ts: Date.now(), lat: p.lat, lng: p.lng, hours: h.time.map((t, i) => ({ t: t * 1000, p: h.precipitation_probability[i] ?? 0, mm: h.precipitation[i] ?? 0, code: h.weather_code[i] ?? 0 })) };
+    save(); return S.wx;
+  } catch (e) { wxFail = Date.now(); return c || null; } finally { wxBusy = false; }
+}
+const RAINY = c => (c >= 51 && c <= 67) || (c >= 80 && c <= 82) || c >= 95;
+function wxRead(wx) {
+  const now = Date.now(), night = new Date(); night.setHours(22, 0, 0, 0);
+  const limit = Math.max(now + 3 * 3600e3, Math.min(now + 10 * 3600e3, night.getTime())); // olha até as 22h (no mínimo 3 horas à frente)
+  const hs = wx.hours.filter(h => h.t + 3600e3 > now && h.t < limit); if (!hs.length) return null;
+  const wet = h => (h.p >= 50 && h.mm >= 0.3) || (RAINY(h.code) && h.p >= 40);
+  const i = hs.findIndex(wet), last = hs[hs.length - 1];
+  if (i < 0) { const maxP = Math.max(...hs.map(h => h.p)); return { rain: false, until: last.t + 3600e3, maxP }; }
+  const first = hs[i], run = []; for (let k = i; k < hs.length && wet(hs[k]); k++) run.push(hs[k]);
+  const mm = Math.max(...run.map(h => h.mm)), strong = mm >= 2.5 || run.some(h => h.code >= 95 || h.code === 82);
+  return { rain: true, now: first.t <= now, at: first.t, until: run[run.length - 1].t + 3600e3, p: Math.max(...run.map(h => h.p)), mm, strong, thunder: run.some(h => h.code >= 95) };
+}
+const hh = ms => new Date(ms).getHours() + 'h';
+function wxDraw(box, w) {
+  box.replaceChildren(); box.className = 'wx' + (w.rain ? (w.strong ? ' storm' : ' rain') : '');
+  const ic = el('span', 'wi', w.rain ? (w.thunder ? '⛈️' : w.strong ? '🌧️' : '🌦️') : '☀️'), t = el('div');
+  if (!w.rain) { t.append(document.createTextNode('Sem chuva prevista até as ' + hh(w.until))); t.append(el('small', null, 'Chance máxima de chuva: ' + w.maxP + '%')); }
+  else { t.append(document.createTextNode((w.now ? (w.strong ? 'Chuva forte agora' : 'Chovendo agora') : (w.strong ? 'Chuva forte' : 'Chuva') + ' prevista às ' + hh(w.at)) + ' · até umas ' + hh(w.until)));
+    t.append(el('small', null, w.p + '% de chance' + (w.mm >= 0.5 ? ' · até ' + String(Math.round(w.mm * 10) / 10).replace('.', ',') + ' mm/h' : '') + (isMoto() ? ' · leve a capa de chuva' : ' · proteja os pacotes'))); }
+  box.append(ic, t); box.hidden = false;
+}
+async function renderWx() {
+  const boxes = [$('#wxLine'), $('#wxPlan')];
+  if (!S.set.rainAlert) { boxes.forEach(b => b.hidden = true); return; }
+  const p = wxPoint(); if (!p) { boxes.forEach(b => b.hidden = true); return; }
+  const wx = await wxGet(p); const w = wx && wxRead(wx);
+  if (!w) { boxes.forEach(b => b.hidden = true); return; }
+  boxes.forEach(b => wxDraw(b, w));
+  // avisa por voz uma vez quando a chuva estiver a menos de 2 horas
+  if (w.rain && !w.now && w.at - Date.now() < 2 * 3600e3 && S.wxWarned !== w.at && S.route) {
+    S.wxWarned = w.at; save(); speak('Atenção: previsão de ' + (w.strong ? 'chuva forte' : 'chuva') + ' às ' + new Date(w.at).getHours() + ' horas.' + (isMoto() ? ' Leve a capa de chuva.' : ''));
+  }
+}
+
+/* ---------- boas-vindas (primeira abertura) ---------- */
+let onbStep = 0;
+function onbSet(k, v) { S.set[k] = v; const i = $('#' + k); if (i) i.value = v; save(); }
+function onbField(label, k, type, ph, mode) { const w = el('div'); w.style.cssText = 'display:flex;flex-direction:column;gap:6px';
+  const l = el('label', null, label), i = el('input'); i.type = type || 'text'; i.value = S.set[k] || ''; if (ph) i.placeholder = ph; if (mode) i.inputMode = mode; i.id = 'onb_' + k;
+  i.oninput = () => { onbSet(k, i.value); if (k === 'start') S.startCoord = null; }; w.append(l, i); return w; }
+function showOnb(on) { $('#onb').hidden = !on; document.documentElement.style.overflow = on ? 'hidden' : ''; if (on) { onbStep = 0; renderOnb(); } }
+function renderOnb() {
+  const box = $('#onbIn'); box.replaceChildren(); const N = 4;
+  const top = el('div', 'd-top'), dots = el('div', 'dots'); for (let i = 0; i < N; i++) dots.append(el('i', i === onbStep ? 'on' : ''));
+  top.append(dots, el('span', 'grow'), btn('Pular', finishOnb, 'sm')); box.append(top);
+  const m = el('div', 'd-main');
+  if (onbStep === 0) {
+    m.append(el('div', 'd-state', 'Boas-vindas'), el('h1', null, 'Vamos deixar o Rota Certa pronto em 1 minuto'), el('p', 'lead', 'Você faz as entregas de:'));
+    const vs = el('div', 'vehsel'); [['car', '🚗', 'Carro'], ['moto', '🏍️', 'Moto']].forEach(([k, ic, lab]) => { const b = el('button', (isMoto() ? 'moto' : 'car') === k ? 'on' : ''); b.type = 'button';
+      b.append(document.createTextNode(ic), el('span', null, lab)); b.onclick = () => { setVehicle(k); renderOnb(); }; vs.append(b); });
+    m.append(vs);
+  } else if (onbStep === 1) {
+    m.append(el('div', 'd-state', 'Passo 2 de 4'), el('h1', null, 'De onde você sai?'), el('p', 'lead', 'Pode ser o galpão ou a sua casa. Dá pra mudar todo dia na aba Planejar.'));
+    const f = onbField('Ponto de partida', 'start', 'text', 'Endereço de saída'); const g = btn('📍 Usar minha localização', async () => {
+      g.disabled = true; g.textContent = 'Pegando sua localização…';
+      try { const p0 = await gps(15000); S.startCoord = p0; onbSet('start', 'Minha localização (' + p0.lat.toFixed(5) + ', ' + p0.lng.toFixed(5) + ')'); renderOnb(); }
+      catch (e) { g.disabled = false; g.textContent = 'Não consegui. Digite o endereço'; } }, '');
+    m.append(f, g, onbField('Cidade / UF', 'city', 'text', 'Ex.: Cachoeiro de Itapemirim, ES'));
+  } else if (onbStep === 2) {
+    m.append(el('div', 'd-state', 'Passo 3 de 4'), el('h1', null, 'Quanto você ganha e gasta?'), el('p', 'lead', 'Com isso o app calcula o lucro de verdade de cada rota.'));
+    const g = el('div', 'grid2');
+    g.append(onbField('R$ por entrega', 'perPkg', 'number', 'Ex.: 4,50', 'decimal'), onbField('Consumo (km/l)', 'kmL', 'number', isMoto() ? 'Ex.: 35' : 'Ex.: 10', 'decimal'),
+      onbField('Combustível R$/litro', 'fuel', 'number', 'Ex.: 6,20', 'decimal'), onbField('Meta de lucro do dia R$', 'goalDay', 'number', 'Ex.: 200', 'decimal'));
+    m.append(g, el('p', 'hint', 'Os custos de manutenção você completa depois, na aba ' + V().Noun + '.'));
+  } else {
+    m.append(el('div', 'd-state', 'Passo 4 de 4'), el('h1', null, 'Tudo pronto!'),
+      el('p', 'lead', 'O app usa a localização para o aviso de chegada e para refazer a rota de onde você está. Toque abaixo e escolha Permitir.'));
+    const g = btn('📍 Permitir localização', async () => { try { const p0 = await gps(15000); lastPos = { ...p0, ts: Date.now() }; g.textContent = '✓ Localização permitida'; g.disabled = true; } catch (e) { g.textContent = 'Não foi permitido. Dá pra liberar depois nos ajustes do celular.'; } }, '');
+    m.append(g, el('p', 'hint', 'Dica: deixe o som ligado para ouvir o app falar a próxima parada. Toda semana, salve um backup na aba Ganhos.'));
+  }
+  box.append(m);
+  const nav = el('div', 'onb-nav');
+  nav.append(btn(onbStep ? '← Voltar' : 'Pular', () => { if (onbStep) { onbStep--; renderOnb(); } else finishOnb(); }, ''),
+    btn(onbStep < N - 1 ? 'Próximo →' : 'Começar a usar', () => { if (onbStep < N - 1) { onbStep++; renderOnb(); } else finishOnb(); }, 'primary'));
+  box.append(nav);
+}
+function finishOnb() { S.onboarded = true; save(); showOnb(false); showTab('plan'); renderSim(); status('#addStatus', 'Tudo pronto! Agora adicione os pacotes do dia.'); }
+$('#onbAgain').onclick = () => showOnb(true);
+
 /* ---------- veículo: carro ou moto ---------- */
 const VEH = {
   car: { noun: 'carro', Noun: 'Carro', the: 'o carro', of: 'do carro', in: 'no carro', ic: '🚗',
@@ -1760,6 +1873,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) naviga
 
 /* ---------- início ---------- */
 renderPlan(); renderAlerts(); renderSim();
+if (!S.onboarded) { if (S.stops.length || S.hist.length || S.set.start || S.set.perPkg) { S.onboarded = true; save(); } else showOnb(true); }
 if (S.driveOn) { const L0 = live(); if (L0 && S.route.checked && L0.pend.length) { showTab('route'); setDrive(true); } else S.driveOn = false; }
 if (S.route && S.stops.some(s => s.st === 'pending')) showTab('route');
 setInterval(() => { if (!$('#tab-route').hidden && !document.hidden) renderRoute(); }, 60000);
