@@ -209,6 +209,10 @@ details summary{cursor:pointer;font:600 15px var(--display);padding:8px 0}
 .recv{display:flex;flex-direction:column;gap:8px;padding:10px;border-radius:14px;background:var(--soft)}
 .ntf{display:grid;grid-template-columns:1fr auto;gap:4px 10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
 .ntf .addr{font-size:14px}
+.vehsel{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.vehsel button{flex-direction:column;gap:4px;font-size:30px;padding:14px;border-radius:18px}
+.vehsel button span{font:600 15px var(--display)}
+.vehsel button.on{background:linear-gradient(135deg,var(--accent),var(--accent2));color:var(--accent-fg);border-color:transparent;box-shadow:0 10px 26px -12px var(--glow)}
 /* modo carro: uma tela só, número gigante e dois botões grandes */
 .drive{position:fixed;inset:0;z-index:1500;background:var(--bg);display:flex;
   padding:calc(env(safe-area-inset-top,0px) + 12px) max(16px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 14px) max(16px,env(safe-area-inset-left,0px));
@@ -335,7 +339,7 @@ button.retry{border-color:color-mix(in srgb,var(--accent) 50%,transparent);color
 
     <div class="card" id="simCard">
       <div class="step-h"><span class="step-n">3</span><h2>Otimizar</h2></div>
-      <p class="hint">Se quiser, veja antes se a rota compensa: o app desconta combustível e desgaste do carro.</p>
+      <p class="hint">Se quiser, veja antes se a rota compensa: o app desconta combustível e desgaste do veículo.</p>
       <div class="grid2">
         <div><label for="routePay">Rota paga (total R$)</label><input id="routePay" type="number" step="0.01" inputmode="decimal" placeholder="Vazio = R$ por entrega"></div>
         <div><label for="goalHour">Sua meta R$/hora</label><input id="goalHour" type="number" step="1" inputmode="decimal" placeholder="Ex.: 30"></div>
@@ -361,7 +365,7 @@ button.retry{border-color:color-mix(in srgb,var(--accent) 50%,transparent);color
         <div><label for="arriveM">Aviso de chegada</label><select id="arriveM"><option value="0">Desligado</option><option value="50">A 50 m</option><option value="80">A 80 m</option><option value="150">A 150 m</option></select></div>
         <div><label for="speak">Falar em voz alta</label><select id="speak"><option value="1">Ligado</option><option value="">Desligado</option></select></div>
         <div><label for="askRecv">Perguntar quem recebeu</label><select id="askRecv"><option value="1">Sim</option><option value="">Não</option></select></div>
-        <div><label for="carAuto">Modo carro ao sair</label><select id="carAuto"><option value="1">Entrar sozinho</option><option value="">Só quando eu tocar</option></select></div>
+        <div><label for="carAuto">Modo direção ao sair</label><select id="carAuto"><option value="1">Entrar sozinho</option><option value="">Só quando eu tocar</option></select></div>
         <div><label for="svc">Minutos em cada parada</label><input id="svc" type="number" min="0" max="30" inputmode="numeric"></div>
       </div>
     </div>
@@ -411,7 +415,7 @@ button.retry{border-color:color-mix(in srgb,var(--accent) 50%,transparent);color
         <button id="revBtn" type="button"><span class="ti">⇅</span>Inverter</button>
         <button id="sosBtn" type="button"><span class="ti">🛡️</span>Localização</button>
         <button id="notifyBtn" type="button"><span class="ti">📣</span>Avisar</button>
-        <button id="driveBtn" type="button"><span class="ti">🚗</span>Modo carro</button>
+        <button id="driveBtn" type="button"><span class="ti" id="driveIc">🚗</span><span id="driveLbl">Modo carro</span></button>
       </div>
       <div id="quickCard" class="card" hidden>
         <h2>Adicionar parada no meio da rota</h2>
@@ -421,7 +425,7 @@ button.retry{border-color:color-mix(in srgb,var(--accent) 50%,transparent);color
       <p class="status" id="routeStatus" role="status"></p>
       <div id="loadCard" class="card" hidden>
         <h2>Ordem de carga</h2>
-        <p class="hint">Escreva o número no pacote. Coloque os últimos no fundo do porta-malas e os primeiros à mão.</p>
+        <p class="hint" id="loadHint">Escreva o número no pacote. Coloque os últimos no fundo do porta-malas e os primeiros à mão.</p>
         <div class="tablewrap"><table><thead><tr><th>Nº</th><th>Endereço</th><th>Onde pôr</th></tr></thead><tbody id="loadTable"></tbody></table></div>
       </div>
       <div id="map"></div>
@@ -442,7 +446,7 @@ button.retry{border-color:color-mix(in srgb,var(--accent) 50%,transparent);color
         <div class="full"><label for="goalDay">Meta de lucro do dia R$</label><input id="goalDay" type="number" step="1" inputmode="decimal" placeholder="Ex.: 200"></div>
         <div><label for="perPkg">R$ por entrega</label><input id="perPkg" type="number" step="0.01" inputmode="decimal" placeholder="Ex.: 4,50"></div>
         <div><label for="fixed">R$ fixo do dia</label><input id="fixed" type="number" step="0.01" inputmode="decimal" placeholder="Ex.: 0"></div>
-        <div><label for="kmL">Carro faz (km/l)</label><input id="kmL" type="number" step="0.1" inputmode="decimal"></div>
+        <div><label for="kmL">Consumo (km/l)</label><input id="kmL" type="number" step="0.1" inputmode="decimal"></div>
         <div><label for="fuel">Combustível R$/litro</label><input id="fuel" type="number" step="0.01" inputmode="decimal"></div>
         <div><label for="other">Outros gastos R$</label><input id="other" type="number" step="0.01" inputmode="decimal" placeholder="Pedágio, lanche…"></div>
         <div><label for="extraKm">Km extras</label><input id="extraKm" type="number" step="0.1" inputmode="decimal" placeholder="Ida ao centro, volta…"></div>
@@ -488,14 +492,22 @@ button.retry{border-color:color-mix(in srgb,var(--accent) 50%,transparent);color
   <!-- ============ CARRO ============ -->
   <section id="tab-car" class="wrap" style="gap:14px" hidden>
     <div class="card">
+      <h2>Seu veículo</h2>
+      <div class="vehsel" role="radiogroup" aria-label="Seu veículo">
+        <button type="button" data-veh="car" role="radio">🚗<span>Carro</span></button>
+        <button type="button" data-veh="moto" role="radio">🏍️<span>Moto</span></button>
+      </div>
+      <p class="hint" id="vehHint"></p>
+    </div>
+    <div class="card">
       <h2>Quanto cada km custa de verdade</h2>
-      <p class="hint">Além do combustível, o carro gasta óleo e pneu, precisa de revisão e perde valor. Preencha o que souber; o que ficar vazio fica fora da conta.</p>
+      <p class="hint">Além do combustível, o veículo gasta óleo e pneu, precisa de revisão e perde valor. Preencha o que souber; o que ficar vazio fica fora da conta.</p>
       <div class="grid2">
         <div><label for="oilR">Troca de óleo R$</label><input id="oilR" type="number" step="0.01" inputmode="decimal" placeholder="Ex.: 250"></div>
         <div><label for="oilKm">A cada (km)</label><input id="oilKm" type="number" inputmode="numeric" placeholder="Ex.: 5000"></div>
-        <div><label for="tireR">Jogo de pneus R$</label><input id="tireR" type="number" step="0.01" inputmode="decimal" placeholder="Ex.: 1600"></div>
+        <div><label for="tireR">Pneus (jogo ou par) R$</label><input id="tireR" type="number" step="0.01" inputmode="decimal" placeholder="Ex.: 1600"></div>
         <div><label for="tireKm">Duram (km)</label><input id="tireKm" type="number" inputmode="numeric" placeholder="Ex.: 40000"></div>
-        <div><label for="carVal">Valor do carro hoje R$</label><input id="carVal" type="number" step="1" inputmode="decimal" placeholder="Ex.: 45000"></div>
+        <div><label for="carVal">Valor do veículo hoje R$</label><input id="carVal" type="number" step="1" inputmode="decimal" placeholder="Ex.: 45000"></div>
         <div><label for="depPct">Perde por ano (%)</label><input id="depPct" type="number" step="0.5" inputmode="decimal" placeholder="Ex.: 8"></div>
         <div><label for="maintYear">Revisões e consertos por ano R$</label><input id="maintYear" type="number" step="1" inputmode="decimal" placeholder="Ex.: 1500"></div>
         <div><label for="fixedYear">Seguro + IPVA + licenc. por ano R$</label><input id="fixedYear" type="number" step="1" inputmode="decimal" placeholder="Ex.: 3500"></div>
@@ -507,13 +519,13 @@ button.retry{border-color:color-mix(in srgb,var(--accent) 50%,transparent);color
       <h2>Manutenção</h2>
       <label for="odo">Km no painel hoje</label>
       <input id="odo" type="number" inputmode="numeric" placeholder="Ex.: 87450">
-      <p class="hint">Quando você encerra o dia, o app soma os km rodados. Confira com o painel de vez em quando. Os intervalos são sugestões: siga o manual do seu carro.</p>
+      <p class="hint">Quando você encerra o dia, o app soma os km rodados. Confira com o painel de vez em quando. Os intervalos são sugestões: siga o manual do seu veículo.</p>
       <ul class="list" id="maintList"></ul>
       <div class="row"><input id="newMaintName" class="grow" placeholder="Outro item (ex.: bateria)"><input id="newMaintKm" class="mini" type="number" inputmode="numeric" placeholder="a cada km"><button id="addMaint" type="button">Adicionar</button></div>
     </div>
     <div class="card">
       <h2>Abastecimentos</h2>
-      <p class="hint">Registre cada vez que abastecer. Com dois tanques cheios registrados, o app calcula quantos km por litro seu carro faz de verdade e atualiza a conta sozinho.</p>
+      <p class="hint">Registre cada vez que abastecer. Com dois tanques cheios registrados, o app calcula quantos km por litro seu veículo faz de verdade e atualiza a conta sozinho.</p>
       <div class="grid2">
         <div><label for="fLit">Litros</label><input id="fLit" type="number" step="0.01" inputmode="decimal" placeholder="Ex.: 38,5"></div>
         <div><label for="fVal">Valor pago R$</label><input id="fVal" type="number" step="0.01" inputmode="decimal" placeholder="Ex.: 230,00"></div>
@@ -541,7 +553,7 @@ button.retry{border-color:color-mix(in srgb,var(--accent) 50%,transparent);color
   </section>
 </div>
 
-<div id="drive" class="drive" role="dialog" aria-modal="true" aria-label="Modo carro" hidden><div class="drive-in" id="driveIn"></div></div>
+<div id="drive" class="drive" role="dialog" aria-modal="true" aria-label="Modo direção" hidden><div class="drive-in" id="driveIn"></div></div>
 <div id="sheet" class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" hidden><div class="sheet-in" id="sheetIn"></div></div>
 
 <nav class="tabs" role="tablist">
@@ -549,7 +561,7 @@ button.retry{border-color:color-mix(in srgb,var(--accent) 50%,transparent);color
   <button type="button" role="tab" data-tab="plan" aria-selected="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/></svg>Planejar</button>
   <button type="button" role="tab" data-tab="route" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l18-8-8 18-2-8-8-2z"/></svg>Em rota</button>
   <button type="button" role="tab" data-tab="money" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10h18M16 15h2"/><path d="M7 6V5a2 2 0 0 1 2-2h8"/></svg>Ganhos</button>
-  <button type="button" role="tab" data-tab="car" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 16V11l2-5h10l2 5v5"/><path d="M3 16h18v3H3z"/><circle cx="7.5" cy="13" r=".8"/><circle cx="16.5" cy="13" r=".8"/><path d="M5 19v1.5M19 19v1.5"/></svg>Carro</button>
+  <button type="button" role="tab" data-tab="car" aria-selected="false"><svg id="vehIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 16V11l2-5h10l2 5v5"/><path d="M3 16h18v3H3z"/><circle cx="7.5" cy="13" r=".8"/><circle cx="16.5" cy="13" r=".8"/><path d="M5 19v1.5M19 19v1.5"/></svg><span id="vehTab">Carro</span></button>
 </nav>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
@@ -574,7 +586,7 @@ function hav(a, b) { const R = 6371, r = x => x * Math.PI / 180, dLa = r(b.lat -
 
 /* ---------- estado ---------- */
 const DEF = { set: { start: '', city: '', depart: '', svc: '2', round: false, perPkg: '', fixed: '', kmL: '10', fuel: '6.00', other: '', extraKm: '',
-    routePay: '', goalHour: '', autoNav: 'waze', walkM: '200', arriveM: '80', theme: '', endMode: '', endAddr: '', safeContact: '', speak: '1', carAuto: '1', askRecv: '1', goalDay: '', msgTpl: '', odo: '', oilR: '', oilKm: '', tireR: '', tireKm: '', carVal: '', depPct: '', maintYear: '', fixedYear: '', kmYear: '' },
+    routePay: '', goalHour: '', autoNav: 'waze', walkM: '200', arriveM: '80', theme: '', endMode: '', endAddr: '', safeContact: '', speak: '1', carAuto: '1', askRecv: '1', vehicle: 'car', goalDay: '', msgTpl: '', odo: '', oilR: '', oilKm: '', tireR: '', tireKm: '', carVal: '', depPct: '', maintYear: '', fixedYear: '', kmYear: '' },
   startCoord: null, endCoord: null, stops: [], route: null, day: null, hist: [], geo: {}, fuel: [], risk: [], memo: [], lastBackup: 0,
   maint: [ { id: 'oleo', name: 'Troca de óleo e filtro', every: 5000, last: '' }, { id: 'rodizio', name: 'Rodízio e alinhamento', every: 10000, last: '' },
     { id: 'ar', name: 'Filtro de ar', every: 10000, last: '' }, { id: 'freio', name: 'Pastilhas de freio', every: 20000, last: '' }, { id: 'correia', name: 'Correia dentada', every: 50000, last: '' } ] };
@@ -1017,7 +1029,8 @@ function live() {
   if (endId && pend.length) { const [dm, ds] = legM(anchor, endId); m += dm; t += ds * 1000; }
   return { all, done, pend, eta, walk, km: m / 1000, end: t, late };
 }
-function loadSpot(i, n) { const f = i / n; return f < 1 / 3 ? 'Banco do passageiro / frente' : f < 2 / 3 ? 'Banco de trás' : 'Porta-malas (fundo)'; }
+function loadSpot(i, n) { const f = i / n; if (isMoto()) return f < .3 ? 'Mochila (os primeiros)' : f < .65 ? 'Baú, por cima' : 'Fundo do baú';
+  return f < 1 / 3 ? 'Banco do passageiro / frente' : f < 2 / 3 ? 'Banco de trás' : 'Porta-malas (fundo)'; }
 const navW = s => 'https://waze.com/ul?navigate=yes&ll=' + s.lat + ',' + s.lng;
 const navG = s => 'https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=' + s.lat + ',' + s.lng;
 const phoneDigits = p => { let d = (p || '').replace(/\D/g, ''); if (d.length >= 10 && d.length <= 11) d = '55' + d; return d; };
@@ -1044,7 +1057,7 @@ function goNext(prev) { // abre a navegação na próxima parada (precisa rodar 
   if (prev.some(p => p.id === nx.id)) { status('#routeStatus', 'Só falta essa parada. Tente de novo mais tarde.'); return; }
   if (prev.some(p => p.g && p.g === nx.g)) { speak('Próximo pacote neste endereço: ' + nx.n + '.'); return; }
   sayNext(nx, L);
-  if (L.eta[nx.id].walk) { status('#routeStatus', '🚶 Próxima a pé: uns ' + L.eta[nx.id].walk + ' m. Deixe o carro onde está.'); return; }
+  if (L.eta[nx.id].walk) { status('#routeStatus', '🚶 Próxima a pé: uns ' + L.eta[nx.id].walk + ' m. Deixe ' + V().the + ' onde está.'); return; }
   if (!S.set.autoNav) return;
   window.open(S.set.autoNav === 'waze' ? navW(nx) : navG(nx), '_blank');
 }
@@ -1087,7 +1100,7 @@ function renderRoute() {
         btn('Cancelar', () => { noteFor = null; renderRoute(); }, 'sm')); c.append(r); setTimeout(() => i.focus(), 50); }
     if (riskNear(nx)) c.append(el('div', 'walk risk', '⚠️ Você marcou esta área como de risco. Avalie antes de entrar. Se não for seguro, marque como não entregue.'));
     const onFoot = L.pend.filter(x => L.walk[x.id] && L.walk[x.id] === (L.walk[nx.id] || nx.id) && !grp.includes(x));
-    if (e.walk) c.append(el('div', 'walk', '🚶 Vá a pé: o carro está a poucos passos. Leve o pacote #' + grp.map(s => s.n).join(', #') + '.'));
+    if (e.walk) c.append(el('div', 'walk', '🚶 Vá a pé: ' + V().the + ' está a poucos passos. Leve o pacote #' + grp.map(s => s.n).join(', #') + '.'));
     else if (onFoot.length) { const far = Math.max(...onFoot.map(x => Math.round(hav(nx, x) * 1000)));
       c.append(el('div', 'walk', '🅿️ Estacione aqui e faça a pé mais ' + onFoot.length + ' entrega' + (onFoot.length > 1 ? 's' : '') + ' (até ' + far + ' m). Já leve: #' + [...grp, ...onFoot].map(s => s.n).join(', #'))); }
     if (S.set.askRecv) c.append(recvUI(() => renderRoute()));
@@ -1146,6 +1159,7 @@ function renderRoute() {
 
   // ordem de carga
   $('#loadCard').hidden = !showLoad;
+  $('#loadHint').textContent = isMoto() ? 'Escreva o número no pacote. Os primeiros vão na mochila, à mão; os últimos, no fundo do baú.' : 'Escreva o número no pacote. Coloque os últimos no fundo do porta-malas e os primeiros à mão.';
   if (showLoad) { const tb = $('#loadTable'); tb.replaceChildren(); const arr = L.all.filter(s => s.n).sort((a, b) => a.n - b.n);
     arr.forEach((s, i) => { const tr = el('tr'); tr.append(el('td', null, '#' + s.n), el('td', null, s.addr), el('td', null, loadSpot(i, arr.length))); tb.append(tr); }); }
 
@@ -1196,15 +1210,15 @@ function summaryText(m) {
   return 'Rota Certa · ' + new Date().toLocaleDateString('pt-BR') + '\n' +
     'Entregues: ' + m.done + ' · Não entregues: ' + m.fail + '\n' +
     'Km rodados: ' + km1(m.km) + (m.hours ? ' · Horas: ' + km1(m.hours) : '') + '\n' +
-    'Bruto: ' + brl(m.gross) + '\nCombustível: ' + brl(m.fuel) + ' · Desgaste do carro: ' + brl(m.wear) + ' · Outros: ' + brl(num(S.set.other)) + '\n' +
+    'Bruto: ' + brl(m.gross) + '\nCombustível: ' + brl(m.fuel) + ' · Desgaste ' + V().of + ': ' + brl(m.wear) + ' · Outros: ' + brl(num(S.set.other)) + '\n' +
     'Lucro: ' + brl(m.net) + (m.hours ? ' (' + brl(m.net / m.hours) + '/h)' : '');
 }
 function renderMoney() {
   const m = money();
   $('#mGross').textContent = brl(m.gross); $('#mCost').textContent = brl(m.cost);
   $('#mNet').textContent = brl(m.net); $('#mNet').className = m.net < 0 ? 'neg' : '';
-  $('#mBreak').textContent = 'Gastos = combustível ' + brl(m.fuel) + ' + desgaste do carro ' + brl(m.wear) + ' + outros ' + brl(num(S.set.other)) +
-    (num(S.set.routePay) > 0 ? ' · Bruto pelo valor fechado da rota (' + brl(num(S.set.routePay)) + ')' : '') + (wearPerKm().total ? '' : ' · Configure o desgaste na aba Carro.');
+  $('#mBreak').textContent = 'Gastos = combustível ' + brl(m.fuel) + ' + desgaste ' + V().of + ' ' + brl(m.wear) + ' + outros ' + brl(num(S.set.other)) +
+    (num(S.set.routePay) > 0 ? ' · Bruto pelo valor fechado da rota (' + brl(num(S.set.routePay)) + ')' : '') + (wearPerKm().total ? '' : ' · Configure o desgaste na aba ' + V().Noun + '.');
   $('#mDone').textContent = m.done; $('#mFail').textContent = m.fail; $('#mKm').textContent = km1(m.km);
   $('#mHours').textContent = m.hours ? dur(m.hours * 3600) : '–';
   $('#mPerHour').textContent = m.hours > .05 ? brl(m.net / m.hours) : '–';
@@ -1323,12 +1337,12 @@ function renderDrive(L) {
   box.append(top);
   if (!nx) { D.classList.remove('arrived');
     const mn = el('div', 'd-main'); mn.append(el('div', 'd-state', 'Rota concluída'), el('div', 'd-pk', '🎉'), el('div', 'd-addr', 'Todas as paradas feitas'), el('div', 'd-meta', 'Lucro do dia até agora: ' + brl(m.net)));
-    const c = el('div', 'd-ctl'); c.append(btn('Sair do modo carro', () => setDrive(false), 'primary big')); box.append(mn, c); return; }
+    const c = el('div', 'd-ctl'); c.append(btn('Sair do modo ' + V().noun, () => setDrive(false), 'primary big')); box.append(mn, c); return; }
   const e = L.eta[nx.id], here = driveArr === nx.id; D.classList.toggle('arrived', here);
   const mn = el('div', 'd-main');
   mn.append(el('div', 'd-state', here ? '📍 Você chegou' : e.walk ? '🚶 Próxima a pé' : 'Próxima parada'), el('div', 'd-pk', grp.map(s => '#' + s.n).join(' ')));
   if (grp.length > 1) mn.append(el('div', 'd-spot', '📦 ' + grp.length + ' pacotes neste endereço'));
-  mn.append(el('div', 'd-spot', '📦 ' + spotOf(nx).replace(/^no /, 'No ')), el('div', 'd-addr', nx.addr));
+  mn.append(el('div', 'd-spot', '📦 ' + cap(spotOf(nx))), el('div', 'd-addr', nx.addr));
   if (!here) mn.append(el('div', 'd-meta', 'Chega ~' + hhmm(e.t) + ' · ' + (e.walk ? 'uns ' + e.walk + ' m a pé' : km1(e.leg) + ' km')));
   if (nx.note) mn.append(el('div', 'memo', '📝 ' + nx.note));
   if (riskNear(nx)) mn.append(el('div', 'walk risk', '⚠️ Área marcada como de risco'));
@@ -1413,7 +1427,8 @@ $('#themeSel').value = S.set.theme || '';
 $('#themeSel').onchange = () => { S.set.theme = $('#themeSel').value; save(); applyTheme(); };
 
 /* ---------- conferência antes de sair ---------- */
-const CHECKS = [['fuel', '⛽ Combustível pro dia'], ['charge', '🔋 Celular carregando'], ['mount', '📱 Suporte firme'], ['pen', '🖊️ Pacotes numerados']];
+const CHECKS_CAR = [['fuel', '⛽ Combustível pro dia'], ['charge', '🔋 Celular carregando'], ['mount', '📱 Suporte firme'], ['pen', '🖊️ Pacotes numerados']];
+const CHECKS_MOTO = [['fuel', '⛽ Combustível pro dia'], ['charge', '🔋 Celular carregando'], ['rain', '🌧️ Capa de chuva e proteção do celular'], ['box', '🔒 Baú fechado e pacotes numerados']];
 let leaveArm = 0;
 function renderCheck(L) {
   const box = $('#checkCard'); box.replaceChildren();
@@ -1421,7 +1436,7 @@ function renderCheck(L) {
   R.loaded = R.loaded || {}; R.chk = R.chk || {};
   const all = L.all.filter(s => s.st === 'pending').sort((a, b) => (a.n || 0) - (b.n || 0)), got = all.filter(s => R.loaded[s.id]).length;
   const c = el('div', 'card hl'); c.append(el('h2', null, '📋 Conferência antes de sair'),
-    el('p', 'hint', 'Toque em cada número quando achar o pacote no carro. Assim nenhum fica no galpão.'));
+    el('p', 'hint', 'Toque em cada número quando achar o pacote ' + V().in + '. Assim nenhum fica no galpão.'));
   const prog = el('div', 'row'); prog.append(el('b', 'grow', 'Conferidos: ' + got + ' de ' + all.length));
   prog.append(btn(got === all.length ? 'Desmarcar todos' : 'Marcar todos', () => { const on = got !== all.length; all.forEach(s => on ? R.loaded[s.id] = 1 : delete R.loaded[s.id]); save(); renderRoute(); }, 'sm'));
   const bar = el('div', 'progress'), fill = el('div'); fill.style.width = (all.length ? got / all.length * 100 : 0) + '%'; bar.append(fill);
@@ -1429,7 +1444,7 @@ function renderCheck(L) {
   all.forEach(s => { const b = btn('#' + (s.n || '?'), () => { R.loaded[s.id] ? delete R.loaded[s.id] : R.loaded[s.id] = 1; try { navigator.vibrate && navigator.vibrate(8); } catch (e) {} save(); renderRoute(); }, 'pkg' + (R.loaded[s.id] ? ' on' : ''));
     b.title = s.addr; b.setAttribute('aria-pressed', !!R.loaded[s.id]); pk.append(b); });
   const ck = el('div', 'checks');
-  CHECKS.forEach(([k, lab]) => { const l = el('label', 'chk'), i = el('input'); i.type = 'checkbox'; i.checked = !!R.chk[k]; i.onchange = () => { R.chk[k] = i.checked; save(); }; l.append(i, document.createTextNode(' ' + lab)); ck.append(l); });
+  (isMoto() ? CHECKS_MOTO : CHECKS_CAR).forEach(([k, lab]) => { const l = el('label', 'chk'), i = el('input'); i.type = 'checkbox'; i.checked = !!R.chk[k]; i.onchange = () => { R.chk[k] = i.checked; save(); }; l.append(i, document.createTextNode(' ' + lab)); ck.append(l); });
   const miss = all.filter(s => !R.loaded[s.id]);
   const go = btn(miss.length ? 'Sair mesmo assim' : '✓ Tudo certo, sair', () => {
     if (miss.length && Date.now() - leaveArm > 6000) { leaveArm = Date.now(); status('#routeStatus', 'Faltam conferir: #' + miss.map(s => s.n).join(', #') + '. Toque de novo para sair mesmo assim.', true); return; }
@@ -1454,11 +1469,12 @@ function spokenAddr(a) {
   return a.replace(/-?\d{1,2}\.\d{3,}\s*[,; ]\s*-?\d{1,3}\.\d{3,}/g, '').replace(/\bcep:?\s*\d{5}-?\d{3}/ig, '').replace(/\b\d{5}-?\d{3}\b/g, '')
     .replace(/\bR\.\s*/i, 'Rua ').replace(/\bAv\.?\s+/i, 'Avenida ').replace(/\bTv\.?\s+/i, 'Travessa ').replace(/\bJd\.?\s+/i, 'Jardim ').replace(/\s{2,}/g, ' ').replace(/^[\s,.-]+|[\s,.-]+$/g, '');
 }
-function spotOf(s) { const arr = S.stops.filter(x => x.n).sort((a, b) => a.n - b.n), i = arr.indexOf(s); if (i < 0) return 'posição no carro desconhecida';
-  const f = i / arr.length; return f < 1 / 3 ? 'no banco do passageiro' : f < 2 / 3 ? 'no banco de trás' : 'no porta-malas'; }
+function spotOf(s) { const arr = S.stops.filter(x => x.n).sort((a, b) => a.n - b.n), i = arr.indexOf(s); if (i < 0) return 'posição ' + V().in + ' desconhecida';
+  const f = i / arr.length; if (isMoto()) return f < .3 ? 'na mochila' : f < .65 ? 'no baú, por cima' : 'no fundo do baú';
+  return f < 1 / 3 ? 'no banco do passageiro' : f < 2 / 3 ? 'no banco de trás' : 'no porta-malas'; }
 function sayNext(nx, L, first) {
   const e = L.eta[nx.id], grp = nx.g ? L.pend.filter(x => x.g === nx.g) : [nx];
-  const dist = e.walk ? 'A pé, uns ' + Math.round(e.walk / 10) * 10 + ' metros.' : (e.leg < 1 ? Math.max(100, Math.round(e.leg * 10) * 100) + ' metros.' : e.leg.toFixed(1).replace('.', ',') + ' quilômetros.');
+  const dist = e.walk ? 'A pé, uns ' + Math.round(e.walk / 10) * 10 + ' metros.' : (e.leg < .95 ? Math.max(100, Math.round(e.leg * 10) * 100) + ' metros.' : (Math.round(e.leg * 10) / 10 === 1 ? '1 quilômetro.' : String(Math.round(e.leg * 10) / 10).replace('.', ',') + ' quilômetros.'));
   speak((first ? 'Primeira parada: ' : 'Próxima: ') + spokenAddr(nx.addr) + '. ' + (grp.length > 1 ? grp.length + ' pacotes, ' + grp.map(x => x.n).join(', ') : 'Pacote ' + nx.n) + ', ' + spotOf(nx) + '. ' + dist + (riskNear(nx) ? ' Atenção, área marcada como risco.' : ''));
 }
 
@@ -1551,7 +1567,7 @@ $('#sosBtn').onclick = () => {
     const t = el('h2', null, '🛡️ Localização pronta'); t.id = 'sheetTitle'; const a = el('div', 'acts');
     a.append(link('Enviar no WhatsApp' + (S.set.safeContact ? '' : ' (escolher contato)'), sosUrl(p), 'primary wide'), btn('Cancelar', closeSheet, 'wide'));
     a.firstChild.addEventListener('click', () => setTimeout(closeSheet, 300));
-    sheet([t, el('p', 'hint', S.set.safeContact ? 'Vai para ' + S.set.safeContact + '.' : 'Dica: cadastre um contato de confiança na aba Carro para ir direto.'), a]); })
+    sheet([t, el('p', 'hint', S.set.safeContact ? 'Vai para ' + S.set.safeContact + '.' : 'Dica: cadastre um contato de confiança na aba ' + V().Noun + ' para ir direto.'), a]); })
   .catch(() => status('#routeStatus', 'Não consegui o GPS. Permita a localização e tente de novo.', true));
 };
 
@@ -1622,6 +1638,49 @@ $('#bkFile').onchange = async e => {
   } catch (err) { status('#bkStatus', 'Esse arquivo não é um backup do Rota Certa.', true); }
 };
 
+/* ---------- veículo: carro ou moto ---------- */
+const VEH = {
+  car: { noun: 'carro', Noun: 'Carro', the: 'o carro', of: 'do carro', in: 'no carro', ic: '🚗',
+    svg: '<path d="M5 16V11l2-5h10l2 5v5"/><path d="M3 16h18v3H3z"/><circle cx="7.5" cy="13" r=".8"/><circle cx="16.5" cy="13" r=".8"/><path d="M5 19v1.5M19 19v1.5"/>',
+    ph: { oilR: '250', oilKm: '5000', tireR: '1600', tireKm: '40000', carVal: '45000', depPct: '8', maintYear: '1500', fixedYear: '3500', kmYear: '30000', kmL: '10' },
+    hint: 'Os custos, a manutenção e os lugares dos pacotes (banco do passageiro, banco de trás, porta-malas) estão ajustados para carro.',
+    maint: () => [{ id: 'oleo', name: 'Troca de óleo e filtro', every: 5000, last: '' }, { id: 'rodizio', name: 'Rodízio e alinhamento', every: 10000, last: '' },
+      { id: 'ar', name: 'Filtro de ar', every: 10000, last: '' }, { id: 'freio', name: 'Pastilhas de freio', every: 20000, last: '' }, { id: 'correia', name: 'Correia dentada', every: 50000, last: '' }] },
+  moto: { noun: 'moto', Noun: 'Moto', the: 'a moto', of: 'da moto', in: 'na moto', ic: '🏍️',
+    svg: '<circle cx="5.5" cy="16.5" r="3"/><circle cx="18.5" cy="16.5" r="3"/><path d="M5.5 16.5h5l3-6h3.5l1.5 6"/><path d="M14 6.5h3l1.5 4"/><path d="M8.5 10.5h4.5"/>',
+    ph: { oilR: '60', oilKm: '1500', tireR: '450', tireKm: '15000', carVal: '14000', depPct: '8', maintYear: '600', fixedYear: '700', kmYear: '30000', kmL: '35' },
+    hint: 'Os custos, a manutenção e os lugares dos pacotes (mochila e baú) estão ajustados para moto. No Waze, em Detalhes do veículo, escolha Moto se a opção aparecer.',
+    maint: () => [{ id: 'm-oleo', name: 'Troca de óleo', every: 1500, last: '' }, { id: 'm-corrente', name: 'Lubrificar e ajustar a corrente', every: 500, last: '' },
+      { id: 'm-relacao', name: 'Relação (corrente, coroa e pinhão)', every: 15000, last: '' }, { id: 'm-pneut', name: 'Pneu traseiro', every: 12000, last: '' },
+      { id: 'm-pneud', name: 'Pneu dianteiro', every: 20000, last: '' }, { id: 'm-freio', name: 'Pastilhas / lonas de freio', every: 10000, last: '' }] }
+};
+function isMoto() { return S.set.vehicle === 'moto'; }
+function V() { return VEH[isMoto() ? 'moto' : 'car']; }
+const cap = t => t ? t[0].toUpperCase() + t.slice(1) : t;
+function applyVehicle() {
+  const v = V();
+  document.querySelectorAll('.vehsel button').forEach(b => { const on = b.dataset.veh === (isMoto() ? 'moto' : 'car'); b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
+  $('#vehHint').textContent = v.hint; $('#vehTab').textContent = v.Noun; $('#vehIcon').innerHTML = v.svg;
+  $('#driveIc').textContent = v.ic; $('#driveLbl').textContent = 'Modo ' + v.noun;
+  Object.entries(v.ph).forEach(([k, val]) => { const i = $('#' + k); if (i) i.placeholder = 'Ex.: ' + val; });
+}
+function setVehicle(kind) {
+  const from = isMoto() ? 'moto' : 'car'; if (kind === from) return;
+  S['maint_' + from] = S.maint; S.set.vehicle = kind;
+  S.maint = S['maint_' + kind] || VEH[kind].maint();
+  // valores padrão que ainda não foram mexidos acompanham o veículo
+  if (kind === 'moto') { if (S.set.kmL === '10') S.set.kmL = '35'; if (S.set.walkM === '200') S.set.walkM = '100'; }
+  else { if (S.set.kmL === '35') S.set.kmL = '10'; if (S.set.walkM === '100') S.set.walkM = '200'; }
+  $('#kmL').value = S.set.kmL; $('#walkM').value = S.set.walkM;
+  save(); applyVehicle(); renderCar(); renderAlerts();
+  status('#fStatus', 'Pronto: app ajustado para ' + VEH[kind].noun + '. A lista de manutenção ' + (S['maint_' + kind + '_seen'] ? 'voltou como estava.' : 'agora é de ' + VEH[kind].noun + '.'));
+  S['maint_' + kind + '_seen'] = 1;
+  if (S.route) { drawMap.sig = null; renderRoute(); }
+}
+document.querySelectorAll('.vehsel button').forEach(b => b.onclick = () => setVehicle(b.dataset.veh));
+S['maint_' + (isMoto() ? 'moto' : 'car') + '_seen'] = 1;
+applyVehicle();
+
 /* ---------- carro ---------- */
 function wearPerKm() {
   const per = (a, b) => num(b) > 0 ? num(a) / num(b) : 0, ky = num(S.set.kmYear);
@@ -1639,9 +1698,9 @@ function renderCarCost() {
     const tr = el('tr'); tr.append(el('td', null, l), el('td', 'r', cents(v) + '/km')); body.append(tr); });
   tb.append(body); const tw = el('div', 'tablewrap'); tw.append(tb); o.append(tw);
   const avg = S.hist.length ? S.hist.slice(-10).reduce((a, h) => a + h.km, 0) / Math.min(10, S.hist.length) : 100;
-  o.append(el('p', 'hint', 'Num dia de ' + Math.round(avg) + ' km' + (S.hist.length ? ' (sua média)' : '') + ', o carro custa ' + brl(avg * (fuel + w.total)) + '. Desse valor, ' + brl(avg * w.total) + ' não sai na hora, mas aparece depois na oficina e na hora de vender o carro.'));
+  o.append(el('p', 'hint', 'Num dia de ' + Math.round(avg) + ' km' + (S.hist.length ? ' (sua média)' : '') + ', ' + V().the + ' custa ' + brl(avg * (fuel + w.total)) + '. Desse valor, ' + brl(avg * w.total) + ' não sai na hora, mas aparece depois na oficina e na hora de vender o carro.'));
   if ((num(S.set.maintYear) || num(S.set.carVal) || num(S.set.fixedYear)) && !num(S.set.kmYear)) o.append(el('p', 'status err', 'Preencha os km por ano para entrar revisão, desvalorização e seguro na conta.'));
-  if (!num(S.set.kmL)) o.append(el('p', 'status err', 'Preencha o consumo do carro (km/l) na aba Ganhos.'));
+  if (!num(S.set.kmL)) o.append(el('p', 'status err', 'Preencha o consumo ' + V().of + ' (km/l) na aba Ganhos.'));
 }
 function maintState(m) {
   const odo = num(S.set.odo); if (S.set.odo === '' || m.last === '' || m.last == null) return { txt: 'Informe o km da última vez', cls: '' };
