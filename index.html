@@ -698,20 +698,35 @@ $('#micBtn').onclick = () => {
 
 // planilha / texto
 $('#fileBtn').onclick = () => $('#fileInput').click();
+function parseCSV(text, sep) { // respeita campos entre aspas ("Rua X, 10")
+  const rows = []; let row = [], f = '', q = false;
+  for (let i = 0; i < text.length; i++) { const ch = text[i];
+    if (q) { if (ch === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += ch; }
+    else if (ch === '"') q = true; else if (ch === sep) { row.push(f.trim()); f = ''; }
+    else if (ch === '\n' || ch === '\r') { if (ch === '\r' && text[i + 1] === '\n') i++; row.push(f.trim()); if (row.some(x => x)) rows.push(row); row = []; f = ''; }
+    else f += ch; }
+  row.push(f.trim()); if (row.some(x => x)) rows.push(row); return rows;
+}
 $('#fileInput').onchange = async e => {
   const f = e.target.files[0]; if (!f) return; e.target.value = '';
-  const txt = await f.text(); const rows = txt.split(/\r?\n/).filter(Boolean);
-  const sep = (rows[0].match(/;/g) || []).length >= (rows[0].match(/,/g) || []).length && rows[0].includes(';') ? ';' : (rows[0].includes('\t') ? '\t' : null);
-  let out = [];
+  const txt = (await f.text()).replace(/^﻿/, ''); const first = txt.split(/\r?\n/)[0] || '';
+  const isCol = h => /endere|address|logradouro|^rua$|fone|tel|celular|whats|obs|nota|compl|cliente|nome/i.test(h);
+  // escolhe o separador que divide o cabeçalho em colunas conhecidas
+  const sep = [';', '\t', ','].find(sp => first.includes(sp) && first.split(sp).filter(h => isCol(h.replace(/"/g, '').trim())).length >= 1 && /endere|address|logradouro|rua/i.test(first))
+    || (first.includes(';') ? ';' : first.includes('\t') ? '\t' : null);
+  let n = 0;
   if (sep) {
-    const head = rows[0].split(sep).map(h => h.toLowerCase());
+    const rows = parseCSV(txt, sep), head = rows[0].map(h => h.toLowerCase());
     const ia = head.findIndex(h => /endere|address|logradouro|rua/.test(h)), ip = head.findIndex(h => /fone|tel|celular|whats/.test(h)), io = head.findIndex(h => /obs|nota|compl/.test(h));
+    const ib = head.findIndex(h => /bairro/.test(h)), ic = head.findIndex(h => /cidade|munic/.test(h)), icep = head.findIndex(h => /cep/.test(h)), inum = head.findIndex(h => /^n(u|ú)mero$|^n[º°o]?$/.test(h));
     const body = ia >= 0 ? rows.slice(1) : rows;
-    for (const r of body) { const c = r.split(sep).map(x => x.replace(/^"|"$/g, '').trim()); const a = c[ia >= 0 ? ia : 0]; if (!a) continue;
-      const st = { id: uid(), addr: a, phone: ip >= 0 ? c[ip] || '' : '', from: '', to: '', prio: 1, note: io >= 0 ? c[io] || '' : '', st: 'pending' }; applyMemo(st); S.stops.push(st); out.push(a); }
+    for (const c of body) { let a = c[ia >= 0 ? ia : 0]; if (!a) continue;
+      if (inum >= 0 && c[inum] && !new RegExp('\\b' + c[inum] + '\\b').test(a)) a += ', ' + c[inum];
+      if (ib >= 0 && c[ib]) a += ' - ' + c[ib]; if (ic >= 0 && c[ic]) a += ', ' + c[ic]; if (icep >= 0 && c[icep]) a += ', CEP ' + c[icep];
+      const st = { id: uid(), addr: a, phone: ip >= 0 ? c[ip] || '' : '', from: '', to: '', prio: 1, note: io >= 0 ? c[io] || '' : '', st: 'pending' }; applyMemo(st); S.stops.push(st); n++; }
     save(); renderPlan(); bgGeocode();
-  } else out = Array(addLines(txt));
-  status('#addStatus', out.length + ' endereço(s) importado(s) de ' + f.name + '.');
+  } else n = addLines(txt);
+  status('#addStatus', n + ' endereço(s) importado(s) de ' + f.name + '.', !n);
 };
 
 // leitura de etiqueta (OCR, roda no próprio celular)
@@ -995,7 +1010,10 @@ async function buildRoute(reopt, simOnly) {
     if (!origin) { if (!S.set.start.trim()) throw new Error('Informe o ponto de partida ou toque em GPS.');
       say('Procurando o ponto de partida…'); try { origin = await geocode(S.set.start.trim()); } catch (e) { throw new Error('Não consegui falar com o serviço de mapas. Confira a internet e tente de novo.'); }
       if (!origin) throw new Error('Não achei o ponto de partida. Confira o endereço.'); S.startCoord = origin; }
-    const dep = todayAt(S.set.depart); if (dep && dep > Date.now() - 3600e3) t0 = dep;
+    let dep = todayAt(S.set.depart);
+    // otimizando de tarde/noite com saída de manhã: é a rota de amanhã
+    if (dep && dep < Date.now() - 3600e3 && new Date().getHours() >= 16) dep += 864e5;
+    if (dep && dep > Date.now() - 3600e3) t0 = dep;
   }
   bgPause = true; await bgRun; // espera a busca em segundo plano soltar o serviço
   const todo = pend.filter(s => s.lat == null && !(s.bad && s.geoKey === s.addr));
@@ -1031,10 +1049,10 @@ async function buildRoute(reopt, simOnly) {
   S.route = { pts: ['o', ...groups.map(g => g[0].id)], idx, d: M.d, t: M.t, road: M.road, origin, at: t0, endC, endId: endC ? 'e' : null, order: [...doneOrder, ...order], svc: svcMs0 };
   if (prevR) { S.route.loaded = prevR.loaded; S.route.chk = prevR.chk; S.route.checked = prevR.checked; }
   if (!reopt) { const L0 = live(); S.route.plan = { km: L0.km, sec: (L0.end - Math.max(Date.now(), t0)) / 1000, n: ok.length, stops: groups.length }; }
-  if (!S.day && !simOnly) S.day = { start: Date.now() };
   save();
   const bad = pend.filter(s => s.bad).length;
-  return bad ? bad + ' endereço(s) não encontrado(s) ficaram fora da rota. Corrija na aba Planejar.' : '';
+  const tomorrow = new Date(t0).toDateString() !== new Date().toDateString() ? 'Rota planejada para amanhã, saindo às ' + hhmm(t0) + '. ' : '';
+  return tomorrow + (bad ? bad + ' endereço(s) não encontrado(s) ficaram fora da rota. Corrija na aba Planejar.' : '');
 }
 $('#optBtn').onclick = async () => {
   $('#optBtn').disabled = true;
@@ -1121,7 +1139,7 @@ function loadSpot(i, n) { const f = i / n; if (isMoto()) return f < .3 ? 'Mochil
   return f < 1 / 3 ? 'Banco do passageiro / frente' : f < 2 / 3 ? 'Banco de trás' : 'Porta-malas (fundo)'; }
 const navW = s => 'https://waze.com/ul?navigate=yes&ll=' + s.lat + ',' + s.lng;
 const navG = s => 'https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=' + s.lat + ',' + s.lng;
-const phoneDigits = p => { let d = (p || '').replace(/\D/g, ''); if (d.length >= 10 && d.length <= 11) d = '55' + d; return d; };
+const phoneDigits = p => { let d = (p || '').replace(/\D/g, '').replace(/^0+/, ''); if (d.length >= 10 && d.length <= 11) d = '55' + d; return d; };
 
 /* ---------- concluir parada ---------- */
 function finish(s, st, reason, quiet, plus) {
@@ -1344,7 +1362,7 @@ $('#closeDay').onclick = () => {
 };
 
 /* ---------- aviso de chegada (GPS) ---------- */
-let watchId = null, lastPos = null, arrived = null, dismissed = {}, actx = null;
+let watchId = null, lastPos = null, arrived = null, dismissed = {}, actx = null, nearSince = {};
 document.addEventListener('pointerdown', () => { try { if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume(); } catch (e) {} });
 function beep() { try { if (!actx) return; [0, .22].forEach(d => { const o = actx.createOscillator(), g = actx.createGain(); o.frequency.value = 880; o.connect(g); g.connect(actx.destination);
   g.gain.setValueAtTime(.25, actx.currentTime + d); g.gain.exponentialRampToValueAtTime(.001, actx.currentTime + d + .18); o.start(actx.currentTime + d); o.stop(actx.currentTime + d + .2); }); } catch (e) {}
@@ -1375,9 +1393,21 @@ function onPos(p) {
     if (!a || a.st !== 'pending') arrived = null;
     else if (hav(lastPos, a) > Math.max(.25, Rk * 3)) { arrived = null; delete dismissed[a.id]; if ($('#sheet').hidden) showLeft(a, L); return; } }
   if (S.route && !S.route.checked && !L.done.length) return; // ainda conferindo os pacotes no galpão
-  const grp = headGroup(L), nx = grp[0]; if (!nx) return;
-  const d = hav(lastPos, nx);
-  if (d <= Rk + Math.min(acc, 40) / 1000) {
+  let grp = headGroup(L), nx = grp[0]; if (!nx) return;
+  let d = hav(lastPos, nx);
+  const near = Rk + Math.min(acc, 40) / 1000;
+  if (d > near) { // parado perto de outra parada da lista? então ela vira a próxima
+    const o = L.pend.find(s => !grp.includes(s) && hav(lastPos, s) <= near);
+    const slow = p.coords.speed == null || p.coords.speed < 2.5;
+    if (o && slow) { nearSince[o.id] = nearSince[o.id] || Date.now();
+      if (Date.now() - nearSince[o.id] >= 25000) { delete nearSince[o.id];
+        const ids = o.g ? L.pend.filter(x => x.g === o.g).map(x => x.id) : [o.id], pend = L.pend.map(x => x.id).filter(id => !ids.includes(id));
+        S.route.order = [...S.route.order.filter(id => !L.pend.some(x => x.id === id)), ...ids, ...pend]; save();
+        status('#routeStatus', 'Você está no pacote #' + o.n + ', fora da ordem. Ele virou a próxima parada.');
+        renderRoute(); const L2 = live(); grp = headGroup(L2); nx = grp[0]; d = hav(lastPos, nx); } }
+    else nearSince = {};
+  }
+  if (d <= near) {
     if (arrived !== nx.id) { arrived = nx.id; if (!nx.arr) { nx.arr = Date.now(); save(); }
       if (driveOn) { driveArr = nx.id; renderDrive(L); beep(); speak(arriveText(grp)); }
       else if (!dismissed[nx.id] && $('#sheet').hidden) { showArrive(grp); beep(); } }
@@ -1542,9 +1572,9 @@ function renderCheck(L) {
   const miss = all.filter(s => !R.loaded[s.id]);
   const go = btn(miss.length ? 'Sair mesmo assim' : '✓ Tudo certo, sair', () => {
     if (miss.length && Date.now() - leaveArm > 6000) { leaveArm = Date.now(); status('#routeStatus', 'Faltam conferir: #' + miss.map(s => s.n).join(', #') + '. Toque de novo para sair mesmo assim.', true); return; }
-    R.checked = true; save(); renderRoute(); status('#routeStatus', 'Boa! Rota liberada.'); const nx = live().pend[0]; if (nx) sayNext(nx, live(), true); if (S.set.carAuto) setDrive(true);
+    R.checked = true; if (!S.day) S.day = { start: Date.now() }; save(); renderRoute(); status('#routeStatus', 'Boa! Rota liberada.'); const nx = live().pend[0]; if (nx) sayNext(nx, live(), true); if (S.set.carAuto) setDrive(true);
   }, miss.length ? 'big' : 'primary big');
-  const skip = btn('Pular conferência', () => { R.checked = true; save(); renderRoute(); if (S.set.carAuto) setDrive(true); }, 'sm'); skip.style.alignSelf = 'flex-start';
+  const skip = btn('Pular conferência', () => { R.checked = true; if (!S.day) S.day = { start: Date.now() }; save(); renderRoute(); if (S.set.carAuto) setDrive(true); }, 'sm'); skip.style.alignSelf = 'flex-start';
   const withPhone = all.filter(s => s.phone).length;
   c.append(prog, bar, pk, el('span', 'lbl', 'Checklist'), ck);
   if (withPhone) c.append(btn('📣 Avisar os clientes (' + withPhone + ' com telefone)', showNotify, ''));
@@ -1951,7 +1981,8 @@ bgGeocode();
 if (!S.onboarded) { if (S.stops.length || S.hist.length || S.set.start || S.set.perPkg) { S.onboarded = true; save(); } else showOnb(true); }
 if (S.driveOn) { const L0 = live(); if (L0 && S.route.checked && L0.pend.length) { showTab('route'); setDrive(true); } else S.driveOn = false; }
 if (S.route && S.stops.some(s => s.st === 'pending')) showTab('route');
-setInterval(() => { if (!$('#tab-route').hidden && !document.hidden) renderRoute(); }, 60000);
+setInterval(() => { const a = document.activeElement; if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return; // não atrapalha quem está digitando
+  if (!$('#tab-route').hidden && !document.hidden) renderRoute(); }, 60000);
 </script>
 </body>
 </html>
