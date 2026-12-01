@@ -102,6 +102,7 @@ button:disabled{opacity:.5;cursor:default;transform:none}
 .status{font-size:14px;color:var(--muted);min-height:1.2em;margin:0}
 .status:not(:empty){padding:10px 14px;border-radius:12px;background:var(--soft)}
 .status.err{color:var(--warn);background:color-mix(in srgb,var(--warn) 12%,transparent)}
+.hint.err{color:var(--warn)}
 
 /* listas */
 ul.list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
@@ -329,6 +330,7 @@ button.retry{border-color:color-mix(in srgb,var(--accent) 50%,transparent);color
 
     <div class="card">
       <div class="step-h"><span class="step-n">2</span><h2>Pacotes</h2><span class="chip"><span id="cnt">0</span> na lista</span></div>
+      <p class="hint" id="geoStatus" role="status"></p>
       <textarea id="addrs" placeholder="Um endereço por linha&#10;Rua das Flores, 120 - Centro&#10;Av. Brasil, 4500, CEP 13070-000&#10;-22.9035, -47.0606"></textarea>
       <div class="row">
         <button id="addBtn" class="primary grow" type="button">Adicionar à lista</button>
@@ -384,6 +386,8 @@ button.retry{border-color:color-mix(in srgb,var(--accent) 50%,transparent);color
         <div><label for="askRecv">Perguntar quem recebeu</label><select id="askRecv"><option value="1">Sim</option><option value="">Não</option></select></div>
         <div><label for="carAuto">Modo direção ao sair</label><select id="carAuto"><option value="1">Entrar sozinho</option><option value="">Só quando eu tocar</option></select></div>
         <div><label for="svc">Minutos em cada parada</label><input id="svc" type="number" min="0" max="30" inputmode="numeric"></div>
+        <div><label for="svcAuto">Usar meu tempo real</label><select id="svcAuto"><option value="1">Sim, quando tiver medido</option><option value="">Não, usar o número ao lado</option></select></div>
+        <p class="hint full" id="dwellInfo"></p>
       </div>
     </div>
     <div class="card">
@@ -606,7 +610,7 @@ function hav(a, b) { const R = 6371, r = x => x * Math.PI / 180, dLa = r(b.lat -
 
 /* ---------- estado ---------- */
 const DEF = { set: { start: '', city: '', depart: '', svc: '2', round: false, perPkg: '', fixed: '', kmL: '10', fuel: '6.00', other: '', extraKm: '',
-    routePay: '', goalHour: '', autoNav: 'waze', walkM: '200', arriveM: '80', theme: '', endMode: '', endAddr: '', safeContact: '', speak: '1', carAuto: '1', askRecv: '1', vehicle: 'car', rainAlert: '1', goalDay: '', msgTpl: '', odo: '', oilR: '', oilKm: '', tireR: '', tireKm: '', carVal: '', depPct: '', maintYear: '', fixedYear: '', kmYear: '' },
+    routePay: '', goalHour: '', autoNav: 'waze', walkM: '200', arriveM: '80', theme: '', endMode: '', endAddr: '', safeContact: '', speak: '1', carAuto: '1', askRecv: '1', vehicle: 'car', rainAlert: '1', svcAuto: '1', goalDay: '', msgTpl: '', odo: '', oilR: '', oilKm: '', tireR: '', tireKm: '', carVal: '', depPct: '', maintYear: '', fixedYear: '', kmYear: '' },
   startCoord: null, endCoord: null, stops: [], route: null, day: null, hist: [], geo: {}, fuel: [], risk: [], memo: [], lastBackup: 0,
   maint: [ { id: 'oleo', name: 'Troca de óleo e filtro', every: 5000, last: '' }, { id: 'rodizio', name: 'Rodízio e alinhamento', every: 10000, last: '' },
     { id: 'ar', name: 'Filtro de ar', every: 10000, last: '' }, { id: 'freio', name: 'Pastilhas de freio', every: 20000, last: '' }, { id: 'correia', name: 'Correia dentada', every: 50000, last: '' } ] };
@@ -641,6 +645,7 @@ function showTab(t) {
   try { navigator.vibrate && navigator.vibrate(8); } catch (e) {}
   setTimeout(syncWatch, 0);
   if (t === 'car') renderCar();
+  if (t === 'prefs') renderDwell();
   if (t === 'route') { renderRoute(); keepAwake(); }
   if (t === 'money') { renderMoney(); renderBackup(); }
   if (t === 'plan') renderPlan();
@@ -651,7 +656,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && !$
 document.querySelectorAll('nav.tabs button').forEach(b => b.onclick = () => showTab(b.dataset.tab));
 
 /* ---------- campos de configuração ---------- */
-['start', 'city', 'depart', 'svc', 'perPkg', 'fixed', 'kmL', 'fuel', 'other', 'extraKm', 'routePay', 'goalHour', 'autoNav', 'walkM', 'arriveM', 'speak', 'askRecv', 'goalDay', 'carAuto', 'rainAlert',
+['start', 'city', 'depart', 'svc', 'perPkg', 'fixed', 'kmL', 'fuel', 'other', 'extraKm', 'routePay', 'goalHour', 'autoNav', 'walkM', 'arriveM', 'speak', 'askRecv', 'goalDay', 'carAuto', 'rainAlert', 'svcAuto',
  'odo', 'oilR', 'oilKm', 'tireR', 'tireKm', 'carVal', 'depPct', 'maintYear', 'fixedYear', 'kmYear'].forEach(k => {
   const i = $('#' + k); i.value = S.set[k];
   i.addEventListener('input', () => { S.set[k] = i.value; if (k === 'start') S.startCoord = null; save();
@@ -676,7 +681,7 @@ function gps(timeout) { return new Promise((res, rej) => { if (!navigator.geoloc
 function addLines(text) {
   const lines = text.split(/\r?\n/).map(s => s.trim()).filter(s => s.length > 3);
   for (const addr of lines) { const s = { id: uid(), addr, phone: '', from: '', to: '', prio: 1, note: '', st: 'pending' }; applyMemo(s); S.stops.push(s); }
-  save(); renderPlan(); return lines.length;
+  save(); renderPlan(); bgGeocode(); return lines.length;
 }
 $('#addBtn').onclick = () => { const n = addLines($('#addrs').value); $('#addrs').value = ''; status('#addStatus', n ? n + ' endereço(s) adicionado(s).' : 'Digite ou cole pelo menos um endereço.', !n); };
 
@@ -704,7 +709,7 @@ $('#fileInput').onchange = async e => {
     const body = ia >= 0 ? rows.slice(1) : rows;
     for (const r of body) { const c = r.split(sep).map(x => x.replace(/^"|"$/g, '').trim()); const a = c[ia >= 0 ? ia : 0]; if (!a) continue;
       const st = { id: uid(), addr: a, phone: ip >= 0 ? c[ip] || '' : '', from: '', to: '', prio: 1, note: io >= 0 ? c[io] || '' : '', st: 'pending' }; applyMemo(st); S.stops.push(st); out.push(a); }
-    save(); renderPlan();
+    save(); renderPlan(); bgGeocode();
   } else out = Array(addLines(txt));
   status('#addStatus', out.length + ' endereço(s) importado(s) de ' + f.name + '.');
 };
@@ -797,12 +802,12 @@ function editor(s, after) {
     if (ia.value.trim() !== s.addr) { s.addr = ia.value.trim(); delete s.lat; delete s.lng; delete s.bad; }
     Object.assign(s, { phone: ip.value.trim(), from: iF.value, to: iT.value, prio: +sel.value, note: iN.value.trim() });
     if (ir.checked) { remember(s, s.note); s.memo = !!s.note; }
-    editing = null; save(); after();
+    editing = null; save(); after(); bgGeocode();
   }, 'sm primary'), btn('Cancelar', () => { editing = null; after(); }));
   return box;
 }
 function renderPlan() {
-  renderPlanToday(); renderWx();
+  renderPlanToday(); renderWx(); renderGeoStatus();
   const ul = $('#planList'); ul.replaceChildren();
   const list = S.stops.filter(s => s.st === 'pending');
   $('#cnt').textContent = list.length;
@@ -826,10 +831,17 @@ $('#clearBtn').onclick = () => {
 /* ---------- localizar endereços ---------- */
 function parseCoord(t) { const m = t.match(/(-?\d{1,2}\.\d{3,})\s*[,; ]\s*(-?\d{1,3}\.\d{3,})/); return m ? { lat: +m[1], lng: +m[2] } : null; }
 let lastReq = 0;
-async function nominatim(q) {
+let nomQ = Promise.resolve();
+function nominatim(q) { const run = nomQ.then(() => nominatimNow(q)); nomQ = run.catch(() => {}); return run; } // um pedido por vez, mesmo com busca em segundo plano
+async function nominatimNow(q) {
   const wait = 1100 - (Date.now() - lastReq); if (wait > 0) await sleep(wait); lastReq = Date.now();
   const r = await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=br&q=' + encodeURIComponent(q), { headers: { 'Accept-Language': 'pt-BR' } });
   if (!r.ok) return null; const j = await r.json(); return j[0] ? { lat: +j[0].lat, lng: +j[0].lon } : null;
+}
+function geoPut(key, v) { // guarda o endereço achado; acima de 3000, apaga os usados há mais tempo
+  S.geo[key] = { ...v, u: Date.now() }; const ks = Object.keys(S.geo);
+  if (ks.length > 3000) ks.sort((a, b) => (S.geo[a].u || 0) - (S.geo[b].u || 0)).slice(0, ks.length - 2500).forEach(k => delete S.geo[k]);
+  save();
 }
 async function geocode(addr) {
   const c = parseCoord(addr); if (c) return c;
@@ -838,7 +850,7 @@ async function geocode(addr) {
   const clean = addr.replace(/\bcep:?\s*\d{5}-?\d{3}\b/ig, '').replace(/\b\d{5}-?\d{3}\b/g, '').replace(/\s{2,}/g, ' ').replace(/[,\s-]+$/, '').trim();
   const withCity = s => city && !s.toLowerCase().includes(cityName) ? s + ', ' + city : s;
   const key = withCity(clean).toLowerCase() + (cepM ? '|' + cepM[0] : '');
-  if (S.geo[key]) return S.geo[key];
+  if (S.geo[key]) { S.geo[key].u = Date.now(); return S.geo[key]; }
   // tira complementos (apto 12, bloco B, casa 2, sala 3, fundos…) que atrapalham a busca
   const bare = clean.replace(/\b(apto?|apartamento|ap|bloco|bl|casa|cs|sala|sl|loja|lj|conjunto|cj|andar|lote|lt|kitnet|box)\.?\s*(n[º°o.]?\s*)?\d+[a-z]?\b/gi, ' ')
     .replace(/\b(bloco|bl)\.?\s+[a-z]\b/gi, ' ').replace(/\b(fundos|frente|cobertura|t[ée]rreo)\b/gi, ' ').replace(/\s*[-,]\s*(?=[-,]|$)/g, '').replace(/\s{2,}/g, ' ').trim();
@@ -856,25 +868,81 @@ async function geocode(addr) {
         tries.push(lg + (nm ? ', ' + nm[1] : '') + tail, lg + ', ' + v.bairro + tail, noTitle(lg) + (nm ? ', ' + nm[1] : '') + tail, noTitle(lg) + tail); }
       else if (v && v.localidade) vc = v; } catch (e) {}
   }
-  for (const t of [...new Set(tries)]) { const r = await nominatim(t); if (r) { S.geo[key] = r; save(); return r; } }
+  for (const t of [...new Set(tries)]) { const r = await nominatim(t); if (r) { geoPut(key, r); return r; } }
   // último recurso: centro do bairro, marcado como aproximado
   const bm = bare.match(/\s-\s*([^,\d-][^,\d]*?)\s*(,|$)/), bairro = (vc && vc.bairro) || (bm && bm[1].trim());
   if (bairro && bairro.length > 2) {
     const r = await nominatim(bairro + ', ' + (vc ? vc.localidade + ', ' + vc.uf : city || ''));
-    if (r) { const a = { ...r, approx: bairro }; S.geo[key] = a; save(); return a; }
+    if (r) { const a = { ...r, approx: bairro }; geoPut(key, a); return a; }
   }
   return null;
 }
 
-/* ---------- distâncias ---------- */
-async function matrix(pts) {
-  if (pts.length <= 100) {
+/* ---------- tempo real por parada ---------- */
+function recordDwell(list) { // da chegada (GPS) até marcar entregue, dividido pelos pacotes do endereço
+  const a = list.find(x => x.arr); if (!a) return;
+  const min = (Date.now() - a.arr) / 60000 / list.length; list.forEach(x => delete x.arr);
+  if (min < 0.3 || min > 30) return;
+  S.dwell = [...(S.dwell || []), Math.round(min * 10) / 10].slice(-30); save(); renderDwell();
+}
+function dwellMed() { const d = (S.dwell || []).slice().sort((a, b) => a - b); return d.length >= 5 ? d[Math.floor(d.length / 2)] : null; }
+function svcMs() { const m = S.set.svcAuto && dwellMed(); return (m != null && m !== false ? m : num(S.set.svc)) * 60000; }
+function renderDwell() {
+  const b = $('#dwellInfo'); if (!b) return; const m = dwellMed(), n = (S.dwell || []).length;
+  b.textContent = m != null ? 'Seu tempo real: ' + String(m).replace('.', ',') + ' min por parada (medido em ' + n + ' entregas).' + (S.set.svcAuto ? ' O app já usa esse tempo nas previsões.' : '')
+    : 'O app aprende seu tempo real por parada com o aviso de chegada ligado. ' + (n ? 'Faltam ' + (5 - n) + ' entregas para começar a usar.' : 'Ainda sem entregas medidas.');
+}
+
+/* ---------- busca de endereços em segundo plano ---------- */
+let bgRun = Promise.resolve(), bgActive = false, bgPause = false;
+async function locate(s) {
+  let c = null; try { c = await geocode(s.addr); } catch (e) {}
+  s.geoKey = s.addr;
+  if (c) { s.lat = c.lat; s.lng = c.lng; delete s.bad; if (c.approx) s.approx = c.approx; else delete s.approx; applyMemo(s); } else s.bad = true;
+  save(); return !!c;
+}
+function bgGeocode() {
+  if (bgActive) return; bgActive = true;
+  bgRun = (async () => {
     try {
-      const r = await fetch('https://router.project-osrm.org/table/v1/driving/' + pts.map(p => p.lng.toFixed(6) + ',' + p.lat.toFixed(6)).join(';') + '?annotations=distance,duration');
-      const j = await r.json();
-      if (j.code === 'Ok') return { d: j.distances.map(r => r.map(x => x == null ? 9e6 : Math.round(x))), t: j.durations.map(r => r.map(x => x == null ? 9e5 : Math.round(x))), road: true };
-    } catch (e) {}
-  }
+      for (;;) {
+        if (bgPause) break;
+        const s = S.stops.find(x => x.st === 'pending' && x.lat == null && !(x.bad && x.geoKey === x.addr)); if (!s) break;
+        await locate(s); if (!$('#tab-plan').hidden && editing == null) renderPlan(); else renderGeoStatus();
+      }
+    } finally { bgActive = false; renderGeoStatus(); }
+  })();
+}
+function renderGeoStatus() {
+  const el2 = $('#geoStatus'); if (!el2) return; const pend = S.stops.filter(s => s.st === 'pending'); if (!pend.length) { el2.textContent = ''; return; }
+  const ok = pend.filter(s => s.lat != null).length, bad = pend.filter(s => s.bad && s.lat == null).length, left = pend.length - ok - bad;
+  el2.textContent = left ? '📍 Localizando endereços… ' + ok + ' de ' + pend.length + ' prontos' : '📍 ' + ok + ' de ' + pend.length + ' no mapa' + (bad ? ' · ' + bad + ' não encontrado(s): toque em ✏️ Editar e corrija' : ' · tudo pronto para otimizar');
+  el2.className = 'hint' + (bad && !left ? ' err' : '');
+}
+
+/* ---------- distâncias ---------- */
+async function osrmTable(list, src, dst) {
+  let url = 'https://router.project-osrm.org/table/v1/driving/' + list.map(p => p.lng.toFixed(6) + ',' + p.lat.toFixed(6)).join(';') + '?annotations=distance,duration';
+  if (src) url += '&sources=' + src.join(';') + '&destinations=' + dst.join(';');
+  const j = await (await fetch(url)).json(); if (j.code !== 'Ok') throw new Error(j.code || 'osrm'); return j;
+}
+async function matrix(pts, onStep) {
+  const n = pts.length, fix = (v, big) => v == null ? big : Math.round(v);
+  try {
+    if (n <= 100) { const j = await osrmTable(pts); return { d: j.distances.map(r => r.map(x => fix(x, 9e6))), t: j.durations.map(r => r.map(x => fix(x, 9e5))), road: true }; }
+    // rota grande: calcula em blocos de 50 x 50 e junta
+    const C = 50, chunks = []; for (let i = 0; i < n; i += C) chunks.push([...Array(Math.min(C, n - i)).keys()].map(k => i + k));
+    const d = Array.from({ length: n }, () => new Array(n)), t = Array.from({ length: n }, () => new Array(n));
+    let step = 0; const total = chunks.length * chunks.length;
+    for (const A of chunks) for (const B of chunks) {
+      onStep && onStep(++step, total);
+      const ids = A === B ? A : [...A, ...B], src = A.map((_, k) => k), dst = A === B ? src : B.map((_, k) => A.length + k);
+      const j = await osrmTable(ids.map(i => pts[i]), src, dst);
+      A.forEach((ia, r) => B.forEach((ib, c) => { d[ia][ib] = fix(j.distances[r][c], 9e6); t[ia][ib] = fix(j.durations[r][c], 9e5); }));
+      await sleep(150);
+    }
+    return { d, t, road: true };
+  } catch (e) {}
   const d = pts.map(a => pts.map(b => Math.round(hav(a, b) * 1350)));
   return { d, t: d.map(r => r.map(x => Math.round(x / 1000 / 28 * 3600))), road: false };
 }
@@ -929,10 +997,10 @@ async function buildRoute(reopt, simOnly) {
       if (!origin) throw new Error('Não achei o ponto de partida. Confira o endereço.'); S.startCoord = origin; }
     const dep = todayAt(S.set.depart); if (dep && dep > Date.now() - 3600e3) t0 = dep;
   }
-  const todo = pend.filter(s => s.lat == null);
-  for (let i = 0; i < todo.length; i++) { say('Procurando endereço ' + (i + 1) + ' de ' + todo.length + '…');
-    let c = null; try { c = await geocode(todo[i].addr); } catch (e) {}
-    if (c) { todo[i].lat = c.lat; todo[i].lng = c.lng; delete todo[i].bad; if (c.approx) todo[i].approx = c.approx; else delete todo[i].approx; applyMemo(todo[i]); } else todo[i].bad = true; }
+  bgPause = true; await bgRun; // espera a busca em segundo plano soltar o serviço
+  const todo = pend.filter(s => s.lat == null && !(s.bad && s.geoKey === s.addr));
+  try { for (let i = 0; i < todo.length; i++) { say('Procurando endereço ' + (i + 1) + ' de ' + todo.length + '…'); await locate(todo[i]); } }
+  finally { bgPause = false; }
   const ok = pend.filter(s => s.lat != null);
   if (!ok.length) throw new Error('Não achei nenhum endereço. Confira a cidade e os nomes das ruas.');
   say('Calculando a melhor ordem…'); await sleep(30);
@@ -949,10 +1017,10 @@ async function buildRoute(reopt, simOnly) {
       say('Procurando o endereço final…'); S.endCoord = await geocode(S.set.endAddr.trim());
       if (!S.endCoord) throw new Error('Não achei o endereço final. Confira em Planejar.'); }
     endC = S.endCoord; }
-  const pts = [origin, ...reps, ...(endC ? [endC] : [])], endIdx = endC ? reps.length + 1 : -1, M = await matrix(pts);
+  const pts = [origin, ...reps, ...(endC ? [endC] : [])], endIdx = endC ? reps.length + 1 : -1, M = await matrix(pts, (a, b) => say('Calculando as distâncias pelas ruas (' + a + ' de ' + b + ')…'));
   const win = pts.map((s, i) => i && (s.from || s.to) ? [todayAt(s.from, t0), todayAt(s.to, t0)] : null);
   const rank = pts.map((s, i) => i ? s.prio : 0);
-  const svcMs = num(S.set.svc) * 60000, svc = pts.map((s, i) => i && s.n ? svcMs * s.n : 0);
+  const svcMs0 = svcMs(), svc = pts.map((s, i) => i && s.n ? svcMs0 * s.n : 0);
   const path = solve(M.d, M.t, reps.length, t0, svc, win, rank, endIdx, reps.length > 60 ? 4000 : 2500);
   const order = path.flatMap(i => groups[i - 1].map(s => s.id));
   const idx = { o: 0 }; groups.forEach((g, k) => g.forEach(s => idx[s.id] = k + 1)); if (endC) idx.e = endIdx;
@@ -960,7 +1028,7 @@ async function buildRoute(reopt, simOnly) {
   if (!started) order.forEach((id, i) => byId(id).n = i + 1);
   else { let mx = Math.max(0, ...S.stops.map(s => s.n || 0)); order.forEach(id => { const s = byId(id); if (!s.n) s.n = ++mx; }); }
   const doneOrder = S.route ? S.route.order.filter(id => byId(id) && byId(id).st !== 'pending') : [], prevR = S.route;
-  S.route = { pts: ['o', ...groups.map(g => g[0].id)], idx, d: M.d, t: M.t, road: M.road, origin, at: t0, endC, endId: endC ? 'e' : null, order: [...doneOrder, ...order], svc: svcMs };
+  S.route = { pts: ['o', ...groups.map(g => g[0].id)], idx, d: M.d, t: M.t, road: M.road, origin, at: t0, endC, endId: endC ? 'e' : null, order: [...doneOrder, ...order], svc: svcMs0 };
   if (prevR) { S.route.loaded = prevR.loaded; S.route.chk = prevR.chk; S.route.checked = prevR.checked; }
   if (!reopt) { const L0 = live(); S.route.plan = { km: L0.km, sec: (L0.end - Math.max(Date.now(), t0)) / 1000, n: ok.length, stops: groups.length }; }
   if (!S.day && !simOnly) S.day = { start: Date.now() };
@@ -1044,7 +1112,7 @@ function live() {
     else { const back = here !== anchor ? hav(pos(here), pos(anchor)) * 1.3 / WALK * 3600 : 0; [dm, ds] = legM(anchor, s.id); ds += back; anchor = s.id; }
     here = s.id; t += ds * 1000; m += dm;
     const f = todayAt(s.from, R.at), u = todayAt(s.to, R.at); if (f && t < f) t = f;
-    eta[s.id] = { t, leg: dm / 1000, walk: foot, late: u && t > u }; if (u && t > u) late++; t += R.svc; prev = s.id; }
+    eta[s.id] = { t, leg: dm / 1000, walk: foot, late: u && t > u }; if (u && t > u) late++; t += svcMs(); prev = s.id; }
   const endId = R.endId !== undefined ? R.endId : (R.round ? 'o' : null);
   if (endId && pend.length) { const [dm, ds] = legM(anchor, endId); m += dm; t += ds * 1000; }
   return { all, done, pend, eta, walk, km: m / 1000, end: t, late };
@@ -1063,7 +1131,7 @@ function finish(s, st, reason, quiet, plus) {
   s.st = st; s.reason = reason || ''; s.at = Date.now() + (plus || 0);
   if (st === 'done' && S.set.askRecv) s.recv = { who: recv.who, name: recv.name.trim() }; else delete s.recv;
   if (!S.day) S.day = { start: Date.now() };
-  if (!quiet) { recv = { who: 'Cliente', name: '' }; save(); renderRoute(); }
+  if (!quiet) { if (st === 'done') recordDwell([s]); recv = { who: 'Cliente', name: '' }; save(); renderRoute(); }
 }
 function retryLater(list) {
   const ids = list.map(s => s.id);
@@ -1081,7 +1149,7 @@ function goNext(prev) { // abre a navegação na próxima parada (precisa rodar 
   if (!S.set.autoNav) return;
   window.open(S.set.autoNav === 'waze' ? navW(nx) : navG(nx), '_blank');
 }
-function finishMany(list, st, reason) { list.forEach((s, i) => finish(s, st, reason, true, i)); recv = { who: 'Cliente', name: '' }; save(); renderRoute(); }
+function finishMany(list, st, reason) { if (st === 'done') recordDwell(list); list.forEach((s, i) => finish(s, st, reason, true, i)); recv = { who: 'Cliente', name: '' }; save(); renderRoute(); }
 function undo(s) { s.st = 'pending'; s.reason = ''; s.at = null; s.km = 0; if (S.route) delete S.route.park; save(); renderRoute(); }
 async function addPhoto(s) {
   const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.capture = 'environment';
@@ -1285,17 +1353,23 @@ function headGroup(L) { const nx = L.pend[0]; if (!nx) return []; if (!nx.g) ret
 function arriveOn() { return num(S.set.arriveM) > 0 && !!S.route && !$('#tab-route').hidden && !document.hidden && !!navigator.geolocation; }
 function gpsBadge(msg, err) { const b = $('#gpsBadge'); b.textContent = msg || ''; b.className = 'hint' + (err ? ' err' : ''); }
 function syncWatch() {
-  if (arriveOn()) { if (watchId == null) { gpsBadge('Ligando o GPS para o aviso de chegada…');
-    watchId = navigator.geolocation.watchPosition(onPos, e => gpsBadge(e.code === 1 ? 'GPS bloqueado: permita a localização para o app avisar quando você chegar.' : 'Sem sinal de GPS agora. O aviso volta quando o sinal voltar.', true),
-      { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 }); } }
+  if (arriveOn()) { if (watchId == null) { gpsBadge('Ligando o GPS para o aviso de chegada…'); startWatch(true); } }
   else { if (watchId != null) { navigator.geolocation.clearWatch(watchId); watchId = null; } if (!num(S.set.arriveM)) gpsBadge(''); }
+}
+let gpsHigh = true;
+function startWatch(high) { // preciso perto da parada; econômico quando ainda está longe
+  if (watchId != null) navigator.geolocation.clearWatch(watchId); gpsHigh = high;
+  watchId = navigator.geolocation.watchPosition(onPos, e => gpsBadge(e.code === 1 ? 'GPS bloqueado: permita a localização para o app avisar quando você chegar.' : 'Sem sinal de GPS agora. O aviso volta quando o sinal voltar.', true),
+    { enableHighAccuracy: high, maximumAge: high ? 5000 : 30000, timeout: high ? 20000 : 60000 });
 }
 function checkNow() { if (arriveOn()) navigator.geolocation.getCurrentPosition(onPos, () => {}, { enableHighAccuracy: true, maximumAge: 3000, timeout: 15000 }); }
 function onPos(p) {
   const acc = p.coords.accuracy || 0; lastPos = { lat: p.coords.latitude, lng: p.coords.longitude, ts: Date.now() };
   const L = live(); if (!L) return;
   const Rk = num(S.set.arriveM) / 1000; if (!Rk) return;
-  gpsBadge('Aviso de chegada ligado · GPS ±' + Math.round(acc) + ' m');
+  { const nx0 = L.pend[0]; if (nx0 && watchId != null) { const eff = hav(lastPos, nx0) - Math.min(acc, 1500) / 1000;
+      if (!gpsHigh && eff < 1.5) startWatch(true); else if (gpsHigh && eff > 2.5 && !arrived) startWatch(false); } }
+  gpsBadge('Aviso de chegada ligado · GPS ±' + Math.round(acc) + ' m' + (gpsHigh ? '' : ' · modo econômico (longe da parada)'));
   if (acc > 150) return; // sinal ruim: não arrisca aviso errado
   if (arrived) { const a = byId(arrived);
     if (!a || a.st !== 'pending') arrived = null;
@@ -1873,6 +1947,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) naviga
 
 /* ---------- início ---------- */
 renderPlan(); renderAlerts(); renderSim();
+bgGeocode();
 if (!S.onboarded) { if (S.stops.length || S.hist.length || S.set.start || S.set.perPkg) { S.onboarded = true; save(); } else showOnb(true); }
 if (S.driveOn) { const L0 = live(); if (L0 && S.route.checked && L0.pend.length) { showTab('route'); setDrive(true); } else S.driveOn = false; }
 if (S.route && S.stops.some(s => s.st === 'pending')) showTab('route');
