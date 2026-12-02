@@ -19,6 +19,7 @@
 :root{
   --bg:#e9eff2; --bg2:#dfe8ec; --surface:rgba(255,255,255,.78); --surface2:rgba(255,255,255,.55); --solid:#ffffff;
   --fg:#0b1820; --muted:#5a6b75; --line:rgba(11,24,32,.09); --soft:rgba(11,24,32,.05);
+  --chart:#00a878; --chart-neg:#9aa7ae;
   --accent:#00a878; --accent2:#0a84d6; --accent-fg:#ffffff; --glow:rgba(0,168,120,.28);
   --warn:#c77700; --bad:#d6334a; --done:#8b9aa3;
   --grid:rgba(11,24,32,.045); --shadow:0 10px 30px -12px rgba(11,24,32,.25);
@@ -31,7 +32,7 @@
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
   --bg:#070b10; --bg2:#0c131b; --surface:rgba(20,29,38,.72); --surface2:rgba(255,255,255,.04); --solid:#121a23;
   --fg:#e8f1f5; --muted:#8597a3; --line:rgba(255,255,255,.08); --soft:rgba(255,255,255,.06);
-  --accent:#2ff0b0; --accent2:#3fb6ff; --accent-fg:#04150f; --glow:rgba(47,240,176,.35);
+  --chart:#18b886; --chart-neg:#55626b; --accent:#2ff0b0; --accent2:#3fb6ff; --accent-fg:#04150f; --glow:rgba(47,240,176,.35);
   --warn:#ffb547; --bad:#ff6b7d; --done:#4c5a64;
   --grid:rgba(255,255,255,.035); --shadow:0 14px 40px -14px rgba(0,0,0,.8);
   --tile-filter:invert(1) hue-rotate(180deg) brightness(.92) contrast(.88) saturate(.6);
@@ -39,7 +40,7 @@
 :root[data-theme="dark"]{
   --bg:#070b10; --bg2:#0c131b; --surface:rgba(20,29,38,.72); --surface2:rgba(255,255,255,.04); --solid:#121a23;
   --fg:#e8f1f5; --muted:#8597a3; --line:rgba(255,255,255,.08); --soft:rgba(255,255,255,.06);
-  --accent:#2ff0b0; --accent2:#3fb6ff; --accent-fg:#04150f; --glow:rgba(47,240,176,.35);
+  --chart:#18b886; --chart-neg:#55626b; --accent:#2ff0b0; --accent2:#3fb6ff; --accent-fg:#04150f; --glow:rgba(47,240,176,.35);
   --warn:#ffb547; --bad:#ff6b7d; --done:#4c5a64;
   --grid:rgba(255,255,255,.035); --shadow:0 14px 40px -14px rgba(0,0,0,.8);
   --tile-filter:invert(1) hue-rotate(180deg) brightness(.92) contrast(.88) saturate(.6);
@@ -225,6 +226,27 @@ details summary{cursor:pointer;font:600 15px var(--display);padding:8px 0}
 .dots i.on{width:24px;background:linear-gradient(90deg,var(--accent),var(--accent2))}
 .onb-nav{display:grid;grid-template-columns:1fr 2fr;gap:10px}
 .onb-nav button{min-height:58px;font-size:17px;border-radius:18px}
+.chart{position:relative}
+.chart svg{display:block;width:100%;height:auto;overflow:visible}
+.chart .bar{fill:var(--chart)}
+.chart .bar.neg{fill:var(--chart-neg)}
+.chart .bar.on{opacity:.72}
+.chart .grid{stroke:var(--line);stroke-width:1}
+.chart .zero{stroke:var(--muted);stroke-width:1;opacity:.55}
+.chart text{fill:var(--muted);font:11px var(--font);font-variant-numeric:tabular-nums}
+.chart text.val{fill:var(--fg);font-weight:600}
+.chart .hit{fill:transparent;cursor:pointer;outline:none}
+.chart .hit:focus-visible{stroke:var(--accent);stroke-width:2}
+.tip{position:absolute;z-index:5;pointer-events:none;background:var(--solid);border:1px solid var(--line);border-radius:10px;padding:6px 10px;font-size:12px;color:var(--muted);box-shadow:var(--shadow);white-space:nowrap;transform:translate(-50%,calc(-100% - 8px))}
+.tip b{display:block;font:700 15px var(--display);color:var(--fg)}
+table.bt td{vertical-align:middle}
+table.bt .bbw{width:45%;min-width:70px}
+table.bt .bb{height:8px;border-radius:0 4px 4px 0;background:var(--chart);min-width:2px}
+.meter{height:10px;border-radius:99px;overflow:hidden;background:color-mix(in srgb,var(--chart) 18%,transparent)}
+.meter>div{height:100%;border-radius:99px;background:var(--chart);transition:width .6s ease}
+.goal{display:flex;flex-direction:column;gap:6px}
+.goal .row b{font:700 18px var(--display)}
+.pausebox{display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:14px;background:color-mix(in srgb,var(--warn) 12%,transparent);border:1px solid color-mix(in srgb,var(--warn) 35%,transparent)}
 .vehsel{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .vehsel button{flex-direction:column;gap:4px;font-size:30px;padding:14px;border-radius:18px}
 .vehsel button span{font:600 15px var(--display)}
@@ -293,6 +315,8 @@ button.retry{border-color:color-mix(in srgb,var(--accent) 50%,transparent);color
 @keyframes pulse{0%{box-shadow:0 0 0 0 var(--glow)}70%{box-shadow:0 0 0 10px transparent}100%{box-shadow:0 0 0 0 transparent}}
 @media (prefers-reduced-motion:reduce){*,*::before{animation:none!important;transition:none!important}}
 @media (max-width:380px){.stats{grid-template-columns:1fr 1fr}}
+#repTiles b,#mesTiles b{white-space:nowrap}
+@media (max-width:520px){#repTiles,#mesTiles{grid-template-columns:1fr 1fr}}
 </style>
 </head>
 <body>
@@ -421,6 +445,7 @@ button.retry{border-color:color-mix(in srgb,var(--accent) 50%,transparent);color
           <div><b id="tNet">R$ 0</b><span class="hint">lucro até agora</span></div>
           <div style="display:flex;flex-direction:column;gap:6px;min-width:0"><div class="progress"><div id="tGoalBar"></div></div><span class="hint" id="tGoalTxt"></span></div>
         </div>
+        <div id="pauseRow"></div>
         <div class="stats">
           <div><b id="stKm">–</b><span id="stKmLbl">km restantes</span></div>
           <div><b id="stTime">–</b><span>tempo restante</span></div>
@@ -497,6 +522,39 @@ button.retry{border-color:color-mix(in srgb,var(--accent) 50%,transparent);color
       </div>
       <button id="closeDay" class="primary big" type="button">Encerrar o dia</button>
       <p class="status" id="moneyStatus"></p>
+    </div>
+    <div class="card" id="repCard">
+      <h2>📊 Relatórios</h2>
+      <div class="seg" id="repPeriod" role="radiogroup" aria-label="Período dos relatórios"></div>
+      <div class="stats" id="repTiles"></div>
+      <div style="display:flex;flex-direction:column;gap:6px"><span class="lbl">Lucro por dia</span><div class="chart" id="repChart"></div></div>
+      <p class="hint" id="repNote"></p>
+    </div>
+    <div class="card">
+      <h2>🎯 Metas</h2>
+      <div class="grid2">
+        <div><label for="goalWeek">Meta da semana R$</label><input id="goalWeek" type="number" step="1" inputmode="decimal" placeholder="Ex.: 1000"></div>
+        <div><label for="goalMonth">Meta do mês R$</label><input id="goalMonth" type="number" step="1" inputmode="decimal" placeholder="Ex.: 4000"></div>
+      </div>
+      <div id="goalOut" class="wrap" style="gap:14px"></div>
+    </div>
+    <div class="card">
+      <h2>📍 Onde e quando rende mais</h2>
+      <p class="hint">Lucro por hora de trabalho, já tirando combustível e desgaste, no período escolhido em Relatórios.</p>
+      <span class="lbl">Dias da semana</span>
+      <div class="tablewrap"><table class="bt" id="repWd"></table></div>
+      <span class="lbl">Bairros</span>
+      <div class="tablewrap"><table class="bt" id="repBairro"></table></div>
+      <span class="lbl">Horário</span>
+      <div class="tablewrap"><table class="bt" id="repHour"></table></div>
+    </div>
+    <div class="card">
+      <h2>🧾 Resumo do mês</h2>
+      <p class="hint">Pra controle do MEI e do imposto de renda.</p>
+      <div class="stats" id="mesTiles"></div>
+      <p class="hint" id="mesNote"></p>
+      <button id="mesCopy" class="sm" type="button" style="align-self:flex-start">📋 Copiar resumo do mês</button>
+      <p class="status" id="mesStatus"></p>
     </div>
     <div class="card">
       <h2>Histórico</h2>
@@ -595,7 +653,7 @@ button.retry{border-color:color-mix(in srgb,var(--accent) 50%,transparent);color
 const $ = s => document.querySelector(s);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const uid = () => Math.random().toString(36).slice(2, 10);
-const brl = v => 'R$ ' + (Math.round(v * 100) / 100).toFixed(2).replace('.', ',');
+const brl = v => 'R$ ' + (Math.round(v * 100) / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const km1 = v => v.toFixed(1).replace('.', ',');
 const hhmm = ms => { const d = new Date(ms); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
 const dur = sec => { const m = Math.max(0, Math.round(sec / 60)); return m >= 60 ? Math.floor(m / 60) + 'h' + String(m % 60).padStart(2, '0') : m + ' min'; };
@@ -610,8 +668,8 @@ function hav(a, b) { const R = 6371, r = x => x * Math.PI / 180, dLa = r(b.lat -
 
 /* ---------- estado ---------- */
 const DEF = { set: { start: '', city: '', depart: '', svc: '2', round: false, perPkg: '', fixed: '', kmL: '10', fuel: '6.00', other: '', extraKm: '',
-    routePay: '', goalHour: '', autoNav: 'waze', walkM: '200', arriveM: '80', theme: '', endMode: '', endAddr: '', safeContact: '', speak: '1', carAuto: '1', askRecv: '1', vehicle: 'car', rainAlert: '1', svcAuto: '1', goalDay: '', msgTpl: '', odo: '', oilR: '', oilKm: '', tireR: '', tireKm: '', carVal: '', depPct: '', maintYear: '', fixedYear: '', kmYear: '' },
-  startCoord: null, endCoord: null, stops: [], route: null, day: null, hist: [], geo: {}, fuel: [], risk: [], memo: [], lastBackup: 0,
+    routePay: '', goalHour: '', autoNav: 'waze', walkM: '200', arriveM: '80', theme: '', endMode: '', endAddr: '', safeContact: '', speak: '1', carAuto: '1', askRecv: '1', vehicle: 'car', rainAlert: '1', svcAuto: '1', goalWeek: '', goalMonth: '', repPeriod: '30', goalDay: '', msgTpl: '', odo: '', oilR: '', oilKm: '', tireR: '', tireKm: '', carVal: '', depPct: '', maintYear: '', fixedYear: '', kmYear: '' },
+  startCoord: null, endCoord: null, stops: [], route: null, day: null, hist: [], geo: {}, fuel: [], risk: [], memo: [], log: [], lastBackup: 0,
   maint: [ { id: 'oleo', name: 'Troca de óleo e filtro', every: 5000, last: '' }, { id: 'rodizio', name: 'Rodízio e alinhamento', every: 10000, last: '' },
     { id: 'ar', name: 'Filtro de ar', every: 10000, last: '' }, { id: 'freio', name: 'Pastilhas de freio', every: 20000, last: '' }, { id: 'correia', name: 'Correia dentada', every: 50000, last: '' } ] };
 let S;
@@ -647,7 +705,7 @@ function showTab(t) {
   if (t === 'car') renderCar();
   if (t === 'prefs') renderDwell();
   if (t === 'route') { renderRoute(); keepAwake(); }
-  if (t === 'money') { renderMoney(); renderBackup(); }
+  if (t === 'money') { renderMoney(); renderBackup(); renderReports(); }
   if (t === 'plan') renderPlan();
   window.scrollTo(0, 0);
 }
@@ -656,11 +714,11 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && !$
 document.querySelectorAll('nav.tabs button').forEach(b => b.onclick = () => showTab(b.dataset.tab));
 
 /* ---------- campos de configuração ---------- */
-['start', 'city', 'depart', 'svc', 'perPkg', 'fixed', 'kmL', 'fuel', 'other', 'extraKm', 'routePay', 'goalHour', 'autoNav', 'walkM', 'arriveM', 'speak', 'askRecv', 'goalDay', 'carAuto', 'rainAlert', 'svcAuto',
+['start', 'city', 'depart', 'svc', 'perPkg', 'fixed', 'kmL', 'fuel', 'other', 'extraKm', 'routePay', 'goalHour', 'autoNav', 'walkM', 'arriveM', 'speak', 'askRecv', 'goalDay', 'carAuto', 'rainAlert', 'svcAuto', 'goalWeek', 'goalMonth',
  'odo', 'oilR', 'oilKm', 'tireR', 'tireKm', 'carVal', 'depPct', 'maintYear', 'fixedYear', 'kmYear'].forEach(k => {
   const i = $('#' + k); i.value = S.set[k];
   i.addEventListener('input', () => { S.set[k] = i.value; if (k === 'start') S.startCoord = null; save();
-    if (!$('#tab-money').hidden) renderMoney(); if (!$('#tab-car').hidden) renderCarCost(); if (k === 'odo') { renderMaint(); renderAlerts(); } if (k === 'arriveM') syncWatch();
+    if (!$('#tab-money').hidden) { renderMoney(); if (k === 'goalWeek' || k === 'goalMonth') renderReports(); } if (!$('#tab-car').hidden) renderCarCost(); if (k === 'odo') { renderMaint(); renderAlerts(); } if (k === 'arriveM') syncWatch();
     if (['routePay', 'goalHour', 'perPkg', 'fixed', 'kmL', 'fuel', 'walkM'].includes(k)) renderSim(); });
 });
 if (S.set.round && !S.set.endMode) { S.set.endMode = 'start'; S.set.round = false; }
@@ -850,8 +908,9 @@ let nomQ = Promise.resolve();
 function nominatim(q) { const run = nomQ.then(() => nominatimNow(q)); nomQ = run.catch(() => {}); return run; } // um pedido por vez, mesmo com busca em segundo plano
 async function nominatimNow(q) {
   const wait = 1100 - (Date.now() - lastReq); if (wait > 0) await sleep(wait); lastReq = Date.now();
-  const r = await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=br&q=' + encodeURIComponent(q), { headers: { 'Accept-Language': 'pt-BR' } });
-  if (!r.ok) return null; const j = await r.json(); return j[0] ? { lat: +j[0].lat, lng: +j[0].lon } : null;
+  const r = await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=br&addressdetails=1&q=' + encodeURIComponent(q), { headers: { 'Accept-Language': 'pt-BR' } });
+  if (!r.ok) return null; const j = await r.json(); if (!j[0]) return null; const a = j[0].address || {};
+  return { lat: +j[0].lat, lng: +j[0].lon, bairro: a.suburb || a.neighbourhood || a.city_district || a.quarter || a.residential || '' };
 }
 function geoPut(key, v) { // guarda o endereço achado; acima de 3000, apaga os usados há mais tempo
   S.geo[key] = { ...v, u: Date.now() }; const ks = Object.keys(S.geo);
@@ -883,7 +942,7 @@ async function geocode(addr) {
         tries.push(lg + (nm ? ', ' + nm[1] : '') + tail, lg + ', ' + v.bairro + tail, noTitle(lg) + (nm ? ', ' + nm[1] : '') + tail, noTitle(lg) + tail); }
       else if (v && v.localidade) vc = v; } catch (e) {}
   }
-  for (const t of [...new Set(tries)]) { const r = await nominatim(t); if (r) { geoPut(key, r); return r; } }
+  for (const t of [...new Set(tries)]) { const r = await nominatim(t); if (r) { if (!r.bairro && vc && vc.bairro) r.bairro = vc.bairro; geoPut(key, r); return r; } }
   // último recurso: centro do bairro, marcado como aproximado
   const bm = bare.match(/\s-\s*([^,\d-][^,\d]*?)\s*(,|$)/), bairro = (vc && vc.bairro) || (bm && bm[1].trim());
   if (bairro && bairro.length > 2) {
@@ -913,7 +972,7 @@ let bgRun = Promise.resolve(), bgActive = false, bgPause = false;
 async function locate(s) {
   let c = null; try { c = await geocode(s.addr); } catch (e) {}
   s.geoKey = s.addr;
-  if (c) { s.lat = c.lat; s.lng = c.lng; delete s.bad; if (c.approx) s.approx = c.approx; else delete s.approx; applyMemo(s); } else s.bad = true;
+  if (c) { s.lat = c.lat; s.lng = c.lng; delete s.bad; if (c.approx) s.approx = c.approx; else delete s.approx; if (c.bairro || c.approx) s.bairro = c.bairro || c.approx; applyMemo(s); } else s.bad = true;
   save(); return !!c;
 }
 function bgGeocode() {
@@ -1309,15 +1368,15 @@ function money() {
   const wear = km * wearPerKm().total;
   const cost = fuel + wear + num(S.set.other), net = gross - cost;
   const t0 = S.day?.start, t1 = fin.length ? Math.max(...fin.map(s => s.at)) : null;
-  const hours = t0 && t1 ? (t1 - t0) / 3600e3 : 0;
-  return { done, fail, km, gross, fuel, wear, cost, net, hours, start: t0, end: t1 };
+  const pause = t0 && t1 ? pausedMs(t0, t1) : 0, hours = t0 && t1 ? Math.max(0, t1 - t0 - pause) / 3600e3 : 0;
+  return { done, fail, km, gross, fuel, wear, cost, net, hours, pauseMin: Math.round(pausedMs(t0 || 0, Date.now()) / 60000), start: t0, end: t1 };
 }
 function summaryText(m) {
   return 'Rota Certa · ' + new Date().toLocaleDateString('pt-BR') + '\n' +
     'Entregues: ' + m.done + ' · Não entregues: ' + m.fail + '\n' +
     'Km rodados: ' + km1(m.km) + (m.hours ? ' · Horas: ' + km1(m.hours) : '') + '\n' +
     'Bruto: ' + brl(m.gross) + '\nCombustível: ' + brl(m.fuel) + ' · Desgaste ' + V().of + ': ' + brl(m.wear) + ' · Outros: ' + brl(num(S.set.other)) + '\n' +
-    'Lucro: ' + brl(m.net) + (m.hours ? ' (' + brl(m.net / m.hours) + '/h)' : '');
+    'Lucro: ' + brl(m.net) + (m.hours ? ' (' + brl(m.net / m.hours) + '/h)' : '') + (m.pauseMin ? '\nPausas: ' + dur(m.pauseMin * 60) + ' (fora da conta do lucro por hora)' : '');
 }
 function renderMoney() {
   const m = money();
@@ -1352,13 +1411,15 @@ $('#closeDay').onclick = () => {
   const m = money();
   if (!m.done && !m.fail) { status('#moneyStatus', 'Nenhuma entrega concluída hoje ainda.', true); return; }
   if (Date.now() - closeArm > 4000) { closeArm = Date.now(); status('#moneyStatus', 'Toque de novo para salvar o dia no histórico e limpar as paradas concluídas. Baixe o relatório antes se quiser guardar.', true); return; }
-  S.hist.push({ ts: Date.now(), date: new Date().toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }), done: m.done, fail: m.fail, km: m.km, gross: m.gross, cost: m.cost, net: m.net, hours: m.hours });
-  S.hist = S.hist.slice(-120);
+  if (S.day && S.day.pz) { S.day.pauses = [...(S.day.pauses || []), { s: S.day.pz, e: Date.now() }]; S.day.pz = null; }
+  logDay(m);
+  S.hist.push({ ts: Date.now(), d: dayKey(m.start || Date.now()), date: new Date().toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }), done: m.done, fail: m.fail, km: m.km, gross: m.gross, cost: m.cost, net: m.net, hours: m.hours, pauseMin: m.pauseMin, veh: S.set.vehicle });
+  S.hist = S.hist.slice(-400);
   S.stops = S.stops.filter(s => s.st === 'pending'); S.stops.forEach(s => { delete s.n; if (s.prio0 != null) s.prio = s.prio0; delete s.prio0; delete s.tries; });
   if (S.set.odo !== '') { S.set.odo = String(Math.round(num(S.set.odo) + m.km)); $('#odo').value = S.set.odo; }
   S.route = null; S.day = null; S.set.other = ''; S.set.extraKm = ''; S.set.routePay = ''; $('#other').value = ''; $('#extraKm').value = ''; $('#routePay').value = '';
   renderAlerts(); renderSim();
-  clearPhotos(); save(); renderMoney(); status('#moneyStatus', 'Dia encerrado e salvo no histórico.');
+  clearPhotos(); save(); renderMoney(); renderReports(); status('#moneyStatus', 'Dia encerrado e salvo no histórico.');
 };
 
 /* ---------- aviso de chegada (GPS) ---------- */
@@ -1393,6 +1454,7 @@ function onPos(p) {
     if (!a || a.st !== 'pending') arrived = null;
     else if (hav(lastPos, a) > Math.max(.25, Rk * 3)) { arrived = null; delete dismissed[a.id]; if ($('#sheet').hidden) showLeft(a, L); return; } }
   if (S.route && !S.route.checked && !L.done.length) return; // ainda conferindo os pacotes no galpão
+  if (S.day && S.day.pz) return; // em pausa
   let grp = headGroup(L), nx = grp[0]; if (!nx) return;
   let d = hav(lastPos, nx);
   const near = Rk + Math.min(acc, 40) / 1000;
@@ -1457,8 +1519,14 @@ function renderDrive(L) {
   if (!L) { setDrive(false); return; }
   const m = money(), grp = headGroup(L), nx = grp[0];
   const top = el('div', 'd-top'); top.append(el('span', 'chip', L.done.length + '/' + L.all.length), el('span', 'chip', brl(m.net)), el('span', 'grow'));
+  if (S.day) top.append(btn(S.day.pz ? '▶' : '☕', () => { tap(); togglePause(); }, 'sm'));
   top.append(btn('Sair ✕', () => { tap(); setDrive(false); }, 'sm'));
   box.append(top);
+  if (S.day && S.day.pz) { D.classList.remove('arrived');
+    const mn = el('div', 'd-main'); mn.append(el('div', 'd-state', 'Pausa'), el('div', 'd-pk', '☕'), el('div', 'd-addr', 'Parado há ' + dur((Date.now() - S.day.pz) / 1000)),
+      el('div', 'd-meta', 'Esse tempo não conta no lucro por hora. O aviso de chegada fica desligado até você voltar.'));
+    const c = el('div', 'd-ctl'), b2 = btn('▶ Voltar ao trabalho', () => { tap(); togglePause(); }, 'primary big'); b2.style.minHeight = '96px'; b2.style.fontSize = '20px';
+    c.append(b2); box.append(mn, c); return; }
   if (!nx) { D.classList.remove('arrived');
     const mn = el('div', 'd-main'); mn.append(el('div', 'd-state', 'Rota concluída'), el('div', 'd-pk', '🎉'), el('div', 'd-addr', 'Todas as paradas feitas'), el('div', 'd-meta', 'Lucro do dia até agora: ' + brl(m.net)));
     const c = el('div', 'd-ctl'); c.append(btn('Sair do modo ' + V().noun, () => setDrive(false), 'primary big')); box.append(mn, c); return; }
@@ -1491,8 +1559,151 @@ function renderDrive(L) {
   c.append(b, sec); box.append(c);
 }
 
+/* ---------- pausa ---------- */
+function pausedMs(a, b) { // tempo de pausa dentro do intervalo [a, b]
+  if (!S.day || !a || !b) return 0;
+  const ps = [...(S.day.pauses || []), ...(S.day.pz ? [{ s: S.day.pz, e: Date.now() }] : [])];
+  return ps.reduce((t, p) => t + Math.max(0, Math.min(b, p.e) - Math.max(a, p.s)), 0);
+}
+function togglePause() {
+  if (!S.day) return;
+  if (S.day.pz) { const m = Math.round((Date.now() - S.day.pz) / 60000); S.day.pauses = [...(S.day.pauses || []), { s: S.day.pz, e: Date.now() }]; S.day.pz = null;
+    status('#routeStatus', 'De volta ao trabalho. Pausa de ' + dur(m * 60) + ' fora da conta do lucro por hora.'); speak('De volta à rota.'); }
+  else { S.day.pz = Date.now(); status('#routeStatus', '☕ Pausa iniciada.'); }
+  save(); renderRoute();
+}
+function renderPause() {
+  const box = $('#pauseRow'); if (!box) return; box.replaceChildren(); if (!S.day) return;
+  if (S.day.pz) { const p = el('div', 'pausebox'); p.append(el('b', null, '☕ Em pausa há ' + dur((Date.now() - S.day.pz) / 1000)), el('span', 'hint', 'O tempo parado não conta no lucro por hora.'), btn('▶ Voltar ao trabalho', togglePause, 'primary')); box.append(p); }
+  else { const tot = Math.round(pausedMs(S.day.start, Date.now()) / 60000), b = btn('☕ Fazer uma pausa' + (tot ? ' (hoje: ' + dur(tot * 60) + ')' : ''), togglePause, 'sm'); b.style.alignSelf = 'flex-start'; box.append(b); }
+}
+
+/* ---------- detalhe de cada entrega (para os relatórios) ---------- */
+const dayKey = ts => { const d = new Date(ts); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+const titleCase = t => t.toLowerCase().replace(/(^|\s)(\S)/g, (m, a, b) => a + b.toUpperCase()).replace(/\b(Da|De|Do|Das|Dos|E)\b/g, w => w.toLowerCase());
+function bairroOf(s) {
+  if (s.bairro) return titleCase(s.bairro.trim());
+  const m = s.addr.replace(/\b\d{5}-?\d{3}\b/g, '').match(/\s-\s*([^,\d-][^,\d]*?)\s*(,|$)/);
+  return m ? titleCase(m[1].trim()) : 'Sem bairro';
+}
+function logDay(m) {
+  const fin = S.stops.filter(s => s.st !== 'pending' && s.at).sort((a, b) => a.at - b.at); if (!fin.length) return;
+  let prev = m.start || fin[0].at;
+  const per = num(S.set.routePay) > 0 ? num(S.set.routePay) / Math.max(1, m.done) : num(S.set.perPkg);
+  const cpk = (num(S.set.kmL) > 0 ? num(S.set.fuel) / num(S.set.kmL) : 0) + wearPerKm().total;
+  fin.forEach(s => { const min = Math.max(0, (s.at - prev - pausedMs(prev, s.at)) / 60000); prev = Math.max(prev, s.at); const d = new Date(s.at);
+    S.log.push({ d: dayKey(s.at), ts: s.at, wd: d.getDay(), hr: d.getHours(), st: s.st, b: bairroOf(s), km: Math.round((s.km || 0) * 100) / 100, min: Math.round(min * 10) / 10,
+      earn: s.st === 'done' ? Math.round(per * 100) / 100 : 0, cost: Math.round((s.km || 0) * cpk * 100) / 100 }); });
+  S.log = S.log.slice(-8000);
+}
+
+/* ---------- relatórios ---------- */
+const WD = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
+const PERIODS = [['7', '7 dias'], ['30', '30 dias'], ['mes', 'Este mês'], ['tudo', 'Tudo']];
+function periodStart(p) { const n = new Date(); if (p === '7') return Date.now() - 7 * 864e5; if (p === '30') return Date.now() - 30 * 864e5;
+  if (p === 'mes') return new Date(n.getFullYear(), n.getMonth(), 1).getTime(); return 0; }
+const perHour = (net, min) => min > 0 ? net / (min / 60) : null;
+function niceStep(raw) { const p = Math.pow(10, Math.floor(Math.log10(raw || 1))), f = raw / p; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p; }
+const SVGNS = 'http://www.w3.org/2000/svg';
+function sv(tag, attrs, txt) { const e = document.createElementNS(SVGNS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (txt != null) e.textContent = txt; return e; }
+const brl0 = v => 'R$ ' + Math.round(v).toLocaleString('pt-BR');
+function drawBars(box, data) {
+  box.replaceChildren();
+  if (!data.length) { box.append(el('p', 'hint', 'Nenhum dia encerrado nesse período. Os relatórios aparecem depois que você toca em "Encerrar o dia".')); return; }
+  const W = Math.max(280, Math.round(box.clientWidth || 320)), H = 200, pl = 52, pr = 10, pt = 24, pb = 26, n = data.length;
+  const max = Math.max(0, ...data.map(d => d.v)), min = Math.min(0, ...data.map(d => d.v));
+  const step = niceStep((max - min) / 3 || 10), top = Math.max(step, Math.ceil(max / step) * step), bot = min < 0 ? Math.floor(min / step) * step : 0;
+  const y = v => pt + (top - v) / (top - bot) * (H - pt - pb), band = (W - pl - pr) / n, bw = Math.min(24, Math.max(3, band * 0.62)), r = Math.min(4, bw / 2);
+  const svg = sv('svg', { viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': 'Lucro por dia, ' + n + ' dias' });
+  for (let v = bot; v <= top + 1e-9; v += step) { svg.append(sv('line', { x1: pl, x2: W - pr, y1: y(v), y2: y(v), class: v === 0 ? 'zero' : 'grid' }), sv('text', { x: pl - 6, y: y(v) + 4, 'text-anchor': 'end' }, brl0(v))); }
+  const tip = el('div', 'tip'); tip.hidden = true;
+  const every = Math.ceil(n / 6), iMax = data.reduce((bi, d, i) => d.v > data[bi].v ? i : bi, 0);
+  data.forEach((d, i) => {
+    const x = pl + band * i + (band - bw) / 2, y0 = y(0), yv = y(d.v), h = Math.abs(y0 - yv);
+    let path;
+    if (h < r) path = 'M' + x + ',' + Math.min(y0, yv) + 'h' + bw + 'v' + Math.max(h, 1) + 'h' + -bw + 'Z';
+    else if (d.v >= 0) path = 'M' + x + ',' + y0 + 'V' + (yv + r) + 'Q' + x + ',' + yv + ' ' + (x + r) + ',' + yv + 'H' + (x + bw - r) + 'Q' + (x + bw) + ',' + yv + ' ' + (x + bw) + ',' + (yv + r) + 'V' + y0 + 'Z';
+    else path = 'M' + x + ',' + y0 + 'V' + (yv - r) + 'Q' + x + ',' + yv + ' ' + (x + r) + ',' + yv + 'H' + (x + bw - r) + 'Q' + (x + bw) + ',' + yv + ' ' + (x + bw) + ',' + (yv - r) + 'V' + y0 + 'Z';
+    const bar = sv('path', { d: path, class: 'bar' + (d.v < 0 ? ' neg' : '') }); svg.append(bar);
+    if ((n - 1 - i) % every === 0) svg.append(sv('text', { x: pl + band * i + band / 2, y: H - 8, 'text-anchor': 'middle' }, d.label));
+    if (i === iMax && d.v > 0) svg.append(sv('text', { x: x + bw / 2, y: yv - 6, 'text-anchor': 'middle', class: 'val' }, brl0(d.v)));
+    const hit = sv('rect', { x: pl + band * i, y: pt, width: band, height: H - pt - pb, class: 'hit', tabindex: 0, 'aria-label': d.label + ': lucro ' + brl(d.v) + ', ' + d.sub });
+    const show = () => { bar.classList.add('on'); tip.replaceChildren(el('b', null, brl(d.v)), document.createTextNode(d.label + ' · ' + d.sub)); tip.hidden = false;
+      const bx = (x + bw / 2) / W * box.clientWidth; tip.style.left = Math.min(Math.max(bx, 70), box.clientWidth - 70) + 'px'; tip.style.top = (Math.min(yv, y0) / H * box.clientHeight) + 'px'; };
+    const hide = () => { bar.classList.remove('on'); tip.hidden = true; };
+    hit.addEventListener('pointerenter', show); hit.addEventListener('pointerleave', hide); hit.addEventListener('focus', show); hit.addEventListener('blur', hide);
+    hit.addEventListener('pointerdown', show); svg.append(hit);
+  });
+  box.append(svg, tip);
+}
+function barTable(tbl, rows, emptyMsg) { // tabela com barra: nome | barra + valor | detalhe
+  tbl.replaceChildren();
+  if (!rows.length) { const tr = el('tr'), td = el('td', 'hint', emptyMsg); td.colSpan = 3; tr.append(td); tbl.append(tr); return; }
+  const top = Math.max(...rows.map(r => Math.max(0, r.v)), 1);
+  rows.forEach((r, i) => { const tr = el('tr'), bw = el('td', 'bbw'), bar = el('div', 'bb'); bar.style.width = Math.max(2, Math.max(0, r.v) / top * 100) + '%';
+    const vtxt = el('div', 'meta', (i === 0 && rows.length > 1 ? '⭐ ' : '') + brl(r.v) + '/h'); bw.append(bar, vtxt);
+    const sd = el('td', 'r'); sd.append(el('span', 'hint', r.sub)); tr.append(el('td', null, r.name), bw, sd); tbl.append(tr); });
+}
+function goalsFor() {
+  const now = new Date(), wk = new Date(now); wk.setHours(0, 0, 0, 0); wk.setDate(wk.getDate() - ((wk.getDay() + 6) % 7));
+  const mo = new Date(now.getFullYear(), now.getMonth(), 1).getTime(), m = money(), today = S.day && (m.done || m.fail) ? m.net : 0;
+  const sum = from => S.hist.filter(h => h.ts >= from).reduce((a, h) => a + h.net, 0) + today;
+  const daysLeftM = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate() - now.getDate(), daysLeftW = 6 - ((now.getDay() + 6) % 7);
+  return [['Semana', sum(wk.getTime()), num(S.set.goalWeek), daysLeftW], ['Mês', sum(mo), num(S.set.goalMonth), daysLeftM]];
+}
+function renderReports() {
+  if (!$('#repCard')) return;
+  const P = S.set.repPeriod || '30', seg = $('#repPeriod'); seg.replaceChildren();
+  PERIODS.forEach(([k, lab]) => { const b = btn(lab, () => { S.set.repPeriod = k; save(); renderReports(); }, k === P ? 'on' : ''); b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', k === P); seg.append(b); });
+  const from = periodStart(P), H = S.hist.filter(h => h.ts >= from), Lg = S.log.filter(x => x.ts >= from);
+  const net = H.reduce((a, h) => a + h.net, 0), gross = H.reduce((a, h) => a + h.gross, 0), cost = H.reduce((a, h) => a + h.cost, 0),
+    done = H.reduce((a, h) => a + h.done, 0), hrs = H.reduce((a, h) => a + (h.hours || 0), 0), km = H.reduce((a, h) => a + h.km, 0);
+  const t = $('#repTiles'); t.replaceChildren();
+  [[H.length ? brl(net) : '–', 'lucro'], [H.length ? String(done) : '–', 'entregas'], [hrs ? dur(hrs * 3600) : '–', 'horas'],
+   [hrs ? brl(net / hrs) : '–', 'lucro por hora'], [km ? brl(net / km) : '–', 'lucro por km'], [gross ? Math.round(cost / gross * 100) + '%' : '–', 'do bruto vira gasto']]
+    .forEach(([v, l]) => { const d = el('div'); d.append(el('b', null, v), el('span', null, l)); t.append(d); });
+  drawBars($('#repChart'), H.map(h => ({ label: h.date, v: h.net, sub: h.done + ' entregas' + (h.hours ? ' · ' + dur(h.hours * 3600) : '') })));
+  $('#repNote').textContent = H.length ? H.length + ' dia(s) encerrado(s) no período.' + (S.log.length < 30 ? ' Os detalhes por bairro e horário começaram a ser guardados agora: quanto mais dias, mais confiável.' : '') : '';
+  // metas
+  const go = $('#goalOut'); go.replaceChildren();
+  goalsFor().forEach(([nome, val, meta, left]) => { if (!meta) return; const g = el('div', 'goal'), row = el('div', 'row'), pct = Math.max(0, Math.min(1, val / meta));
+    row.append(el('b', 'grow', nome + ': ' + brl(val)), el('span', 'meta', 'meta ' + brl(meta)));
+    const mt = el('div', 'meter'), f = el('div'); f.style.width = pct * 100 + '%'; mt.append(f); mt.setAttribute('role', 'progressbar'); mt.setAttribute('aria-valuenow', Math.round(pct * 100)); mt.setAttribute('aria-label', 'Meta ' + nome.toLowerCase());
+    g.append(row, mt, el('span', 'hint', val >= meta ? '🎯 Meta batida!' : Math.round(pct * 100) + '% · faltam ' + brl(meta - val) + (left > 0 ? ' em ' + left + ' dia(s)' + (left ? ' (' + brl((meta - val) / left) + ' por dia)' : '') : '')));
+    go.append(g); });
+  if (!go.children.length) go.append(el('p', 'hint', 'Coloque uma meta da semana ou do mês para acompanhar aqui. Conta o dia de hoje também.'));
+  // dias da semana
+  const byWd = {}; H.forEach(h => { const w = new Date(h.ts).getDay(); (byWd[w] = byWd[w] || { net: 0, min: 0, n: 0 }); byWd[w].net += h.net; byWd[w].min += (h.hours || 0) * 60; byWd[w].n++; });
+  barTable($('#repWd'), Object.entries(byWd).filter(([, a]) => a.min > 0).map(([w, a]) => ({ name: WD[w], v: perHour(a.net, a.min), sub: a.n + ' dia(s)' })).sort((a, b) => b.v - a.v),
+    'Ainda sem dias encerrados no período.');
+  // bairros
+  const byB = {}; Lg.forEach(x => { const b = (byB[x.b] = byB[x.b] || { net: 0, min: 0, ok: 0, n: 0 }); b.net += x.earn - x.cost; b.min += x.min; b.n++; if (x.st === 'done') b.ok++; });
+  barTable($('#repBairro'), Object.entries(byB).filter(([, b]) => b.n >= 3 && b.min > 0).map(([k, b]) => ({ name: k, v: perHour(b.net, b.min), sub: b.ok + '/' + b.n + ' entregues' })).sort((a, b) => b.v - a.v).slice(0, 10),
+    'Precisa de pelo menos 3 entregas no mesmo bairro. Vai enchendo a cada dia encerrado.');
+  // horário
+  const faixa = h => h < 12 ? 'Manhã (até 12h)' : h < 18 ? 'Tarde (12h–18h)' : 'Noite (depois das 18h)';
+  const byH = {}; Lg.forEach(x => { const f = faixa(x.hr), b = (byH[f] = byH[f] || { net: 0, min: 0, n: 0 }); b.net += x.earn - x.cost; b.min += x.min; b.n++; });
+  barTable($('#repHour'), Object.entries(byH).filter(([, b]) => b.n >= 3 && b.min > 0).map(([k, b]) => ({ name: k, v: perHour(b.net, b.min), sub: b.n + ' entregas' })).sort((a, b) => b.v - a.v),
+    'Aparece depois de algumas entregas registradas.');
+  // resumo do mês
+  const now = new Date(), mo = new Date(now.getFullYear(), now.getMonth(), 1).getTime(), yr = new Date(now.getFullYear(), 0, 1).getTime();
+  const M = S.hist.filter(h => h.ts >= mo), sumM = k => M.reduce((a, h) => a + (h[k] || 0), 0), yGross = S.hist.filter(h => h.ts >= yr).reduce((a, h) => a + h.gross, 0);
+  const fuelPaid = S.fuel.filter(f => f.ts >= mo).reduce((a, f) => a + f.v, 0);
+  const mt2 = $('#mesTiles'); mt2.replaceChildren();
+  [[brl(sumM('gross')), 'bruto'], [brl(sumM('cost')), 'gastos'], [brl(sumM('net')), 'lucro'], [String(sumM('done')), 'entregas'], [km1(sumM('km')), 'km rodados'], [brl(yGross), 'bruto no ano']]
+    .forEach(([v, l]) => { const d = el('div'); d.append(el('b', null, v), el('span', null, l)); mt2.append(d); });
+  const d20 = now.getDate() <= 20 ? 20 - now.getDate() : null;
+  $('#mesNote').textContent = (fuelPaid ? 'Combustível pago no mês (abastecimentos registrados): ' + brl(fuelPaid) + '. ' : '') +
+    'O DAS do MEI vence todo dia 20' + (d20 === 0 ? ': é hoje!' : d20 != null ? ' (faltam ' + d20 + ' dia(s)).' : '.') + ' Use o bruto no ano pra acompanhar o limite de faturamento do MEI.';
+  $('#mesCopy').onclick = () => { const txt = 'Rota Certa · ' + now.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }) + '\nBruto: ' + brl(sumM('gross')) + '\nGastos (combustível, desgaste e outros): ' + brl(sumM('cost')) +
+      '\nLucro: ' + brl(sumM('net')) + '\nEntregas: ' + sumM('done') + ' · Km: ' + km1(sumM('km')) + '\nBruto no ano: ' + brl(yGross);
+    navigator.clipboard.writeText(txt).then(() => status('#mesStatus', 'Resumo do mês copiado.'), () => status('#mesStatus', txt)); };
+}
+let repResize; window.addEventListener('resize', () => { clearTimeout(repResize); repResize = setTimeout(() => { if (!$('#tab-money').hidden) renderReports(); }, 200); });
+
 /* ---------- hoje ---------- */
 function renderTodayMoney() {
+  renderPause();
   const m = money(), g = num(S.set.goalDay);
   $('#tNet').textContent = brl(m.net); $('#tNet').className = m.net < 0 ? 'neg' : '';
   $('#tGoalBar').style.width = (g > 0 ? Math.max(0, Math.min(1, m.net / g)) * 100 : 0) + '%';
