@@ -402,6 +402,7 @@ button.retry{border-color:color-mix(in srgb,var(--accent) 50%,transparent);color
     <div class="card">
       <h2>Durante a rota</h2>
       <div class="grid2">
+        <div><label for="navBy">O Waze vai pelo</label><select id="navBy"><option value="addr">Endereço (recomendado)</option><option value="pin">Pino do mapa</option></select></div>
         <div><label for="autoNav">Depois de entregar, abrir</label><select id="autoNav"><option value="waze">Waze</option><option value="gmaps">Google Maps</option><option value="">Nada</option></select></div>
         <div><label for="walkM">Fazer a pé até</label><select id="walkM"><option value="0">Desligado</option><option value="100">100 m</option><option value="200">200 m</option><option value="300">300 m</option></select></div>
         <div><label for="arriveM">Aviso de chegada</label><select id="arriveM"><option value="0">Desligado</option><option value="50">A 50 m</option><option value="80">A 80 m</option><option value="150">A 150 m</option></select></div>
@@ -483,6 +484,7 @@ button.retry{border-color:color-mix(in srgb,var(--accent) 50%,transparent);color
       <h2>Próximas</h2>
       <ul class="list" id="routeList"></ul>
       <details><summary>Concluídas (<span id="doneCnt">0</span>)</summary><ul class="list" id="doneList"></ul></details>
+      <button id="cancelRouteBtn" class="sm danger" type="button" style="align-self:flex-start">Cancelar esta rota</button>
     </div>
   </section>
 
@@ -668,8 +670,8 @@ function hav(a, b) { const R = 6371, r = x => x * Math.PI / 180, dLa = r(b.lat -
 
 /* ---------- estado ---------- */
 const DEF = { set: { start: '', city: '', depart: '', svc: '2', round: false, perPkg: '', fixed: '', kmL: '10', fuel: '6.00', other: '', extraKm: '',
-    routePay: '', goalHour: '', autoNav: 'waze', walkM: '200', arriveM: '80', theme: '', endMode: '', endAddr: '', safeContact: '', speak: '1', carAuto: '1', askRecv: '1', vehicle: 'car', rainAlert: '1', svcAuto: '1', goalWeek: '', goalMonth: '', repPeriod: '30', goalDay: '', msgTpl: '', odo: '', oilR: '', oilKm: '', tireR: '', tireKm: '', carVal: '', depPct: '', maintYear: '', fixedYear: '', kmYear: '' },
-  startCoord: null, endCoord: null, stops: [], route: null, day: null, hist: [], geo: {}, fuel: [], risk: [], memo: [], log: [], lastBackup: 0,
+    routePay: '', goalHour: '', autoNav: 'waze', navBy: 'addr', walkM: '200', arriveM: '80', theme: '', endMode: '', endAddr: '', safeContact: '', speak: '1', carAuto: '1', askRecv: '1', vehicle: 'car', rainAlert: '1', svcAuto: '1', goalWeek: '', goalMonth: '', repPeriod: '30', goalDay: '', msgTpl: '', odo: '', oilR: '', oilKm: '', tireR: '', tireKm: '', carVal: '', depPct: '', maintYear: '', fixedYear: '', kmYear: '' },
+  startCoord: null, endCoord: null, stops: [], route: null, day: null, hist: [], geo: {}, fuel: [], risk: [], memo: [], log: [], pins: {}, lastBackup: 0,
   maint: [ { id: 'oleo', name: 'Troca de óleo e filtro', every: 5000, last: '' }, { id: 'rodizio', name: 'Rodízio e alinhamento', every: 10000, last: '' },
     { id: 'ar', name: 'Filtro de ar', every: 10000, last: '' }, { id: 'freio', name: 'Pastilhas de freio', every: 20000, last: '' }, { id: 'correia', name: 'Correia dentada', every: 50000, last: '' } ] };
 let S;
@@ -688,6 +690,16 @@ function db() { return idb || (idb = new Promise((res, rej) => { const r = index
 async function putPhoto(id, blob) { const d = await db(); return new Promise((res, rej) => { const t = d.transaction('fotos', 'readwrite'); t.objectStore('fotos').put(blob, id); t.oncomplete = res; t.onerror = () => rej(t.error); }); }
 async function getPhoto(id) { const d = await db(); return new Promise(res => { const q = d.transaction('fotos').objectStore('fotos').get(id); q.onsuccess = () => res(q.result); q.onerror = () => res(null); }); }
 async function clearPhotos() { try { const d = await db(); d.transaction('fotos', 'readwrite').objectStore('fotos').clear(); } catch (e) {} }
+async function prepOcr(file) { // prepara a foto da etiqueta para o leitor: até 2000 px, tons de cinza, contraste esticado
+  const img = await createImageBitmap(file, { imageOrientation: 'from-image' }), k = Math.min(2000 / Math.max(img.width, img.height), 2.5);
+  const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+  const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(img, 0, 0, c.width, c.height);
+  const d = x.getImageData(0, 0, c.width, c.height), a = d.data, n = a.length / 4, Lm = new Uint8ClampedArray(n), h = new Array(256).fill(0);
+  for (let i = 0; i < n; i++) { const v = 0.299 * a[i * 4] + 0.587 * a[i * 4 + 1] + 0.114 * a[i * 4 + 2]; Lm[i] = v; h[Lm[i]]++; }
+  let lo = 0, hi = 255, acc = 0; for (let v = 0; v < 256; v++) { acc += h[v]; if (acc > n * 0.02) { lo = v; break; } } acc = 0; for (let v = 255; v >= 0; v--) { acc += h[v]; if (acc > n * 0.02) { hi = v; break; } }
+  for (let i = 0; i < n; i++) { const v = Math.max(0, Math.min(255, (Lm[i] - lo) / Math.max(1, hi - lo) * 255)); a[i * 4] = a[i * 4 + 1] = a[i * 4 + 2] = v; }
+  x.putImageData(d, 0, 0); return c;
+}
 async function shrink(file) { const img = await createImageBitmap(file); const k = Math.min(1, 1280 / Math.max(img.width, img.height));
   const c = document.createElement('canvas'); c.width = img.width * k; c.height = img.height * k; c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
   return new Promise(r => c.toBlob(r, 'image/jpeg', .72)); }
@@ -715,7 +727,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && !$
 document.querySelectorAll('nav.tabs button').forEach(b => b.onclick = () => showTab(b.dataset.tab));
 
 /* ---------- campos de configuração ---------- */
-['start', 'city', 'depart', 'svc', 'perPkg', 'fixed', 'kmL', 'fuel', 'other', 'extraKm', 'routePay', 'goalHour', 'autoNav', 'walkM', 'arriveM', 'speak', 'askRecv', 'goalDay', 'carAuto', 'rainAlert', 'svcAuto', 'goalWeek', 'goalMonth',
+['start', 'city', 'depart', 'svc', 'perPkg', 'fixed', 'kmL', 'fuel', 'other', 'extraKm', 'routePay', 'goalHour', 'autoNav', 'navBy', 'walkM', 'arriveM', 'speak', 'askRecv', 'goalDay', 'carAuto', 'rainAlert', 'svcAuto', 'goalWeek', 'goalMonth',
  'odo', 'oilR', 'oilKm', 'tireR', 'tireKm', 'carVal', 'depPct', 'maintYear', 'fixedYear', 'kmYear'].forEach(k => {
   const i = $('#' + k); i.value = S.set[k];
   i.addEventListener('input', () => { S.set[k] = i.value; if (k === 'start') S.startCoord = null; save();
@@ -813,8 +825,8 @@ async function readLabels(files) {
     let okN = 0;
     for (let i = 0; i < files.length; i++) {
       status('#addStatus', 'Lendo etiqueta ' + (i + 1) + ' de ' + files.length + '…');
-      try { const img = await shrink(files[i]); const { data } = ocrWorker ? await ocrWorker.recognize(img) : await T.recognize(img, 'por');
-        const txt = pickAddress(data.text); if (txt.trim()) { ocrItems.push({ text: txt, ok: true }); okN++; renderOcr(); } } catch (e) {}
+      try { const img = await prepOcr(files[i]); const { data } = ocrWorker ? await ocrWorker.recognize(img) : await T.recognize(img, 'por');
+        let txt = pickAddress(data.text); txt = await refineByCep(txt); if (txt.trim()) { ocrItems.push({ text: txt, ok: true }); okN++; renderOcr(); } } catch (e) {}
     }
     status('#addStatus', okN ? 'Li ' + okN + ' de ' + files.length + ' etiqueta(s). Confira os textos e toque em Adicionar marcados.' : 'Não consegui ler as etiquetas. Tire a foto mais perto e com boa luz.', !okN);
   } catch (err) { status('#addStatus', 'Não consegui carregar o leitor de etiquetas. Confira a internet e tente de novo.', true); }
@@ -824,23 +836,54 @@ $('#camInput').onchange = e => { const f = [...e.target.files]; e.target.value =
 $('#galInput').onchange = e => { const f = [...e.target.files]; e.target.value = ''; readLabels(f); };
 function pickAddress(text) {
   const n = t => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-  let L = text.split('\n').map(s => s.replace(/[|_]+/g, ' ').replace(/\s{2,}/g, ' ').trim()).filter(s => s.length > 2);
-  // etiqueta tem remetente e destinatário: fica só com o que vem depois de "DESTINATÁRIO"
+  // limpa o lixo que os QR codes ao lado geram ("[=] E |", letras soltas no fim)
+  const tidy = l => l.replace(/\s*[\[{(][^\]})]{0,4}[\]})].*$/, '').replace(/[|_]+/g, ' ').replace(/(\s+[^\wÀ-ú\s]+)+\s*$/, '').replace(/\s+[a-zà-ú]$/, '').replace(/\s{2,}/g, ' ').trim();
+  let L = text.split('\n').map(tidy).filter(s => s.length > 2);
+  // fica só com o bloco do destinatário: depois de "DESTINATÁRIO" e antes de "REMETENTE"
   const di = L.findIndex(l => /destinat|entregar (para|a)\b|^para\s*:/.test(n(l)));
   if (di >= 0) L = L.slice(di + 1);
-  L = L.filter(l => !/remet|devolu|emitente|nota fiscal|\bnf-?e\b|\bpeso\b|\bvolume\b|pacote \d/.test(n(l)));
-  const street = /\b(rua|r\.|av\.?|avenida|travessa|tv\.?|alameda|al\.|estrada|estr\.|rodovia|rod\.|pra[çc]a|largo|viela|servid[aã]o|quadra|qd|beco|ladeira)\b/i;
-  const cep = /\b\d{5}-?\d{3}\b/, place = /bairro|centro|jardim|jd\.|vila|parque|\d/i, proper = /^[A-ZÀ-Ú][\wÀ-ú.' -]{2,40}$/;
-  let i = L.findIndex(l => street.test(l));
-  if (i < 0) i = L.findIndex(l => cep.test(l));
-  if (i < 0) return L.slice(0, 3).join('\n');
-  const pick = [L[i]];
-  for (let j = i + 1; j < Math.min(L.length, i + 4); j++) {
-    if (street.test(L[j]) && !cep.test(L[j])) break;
-    if (cep.test(L[j]) || place.test(L[j]) || proper.test(L[j])) pick.push(L[j]);
-    if (cep.test(L[j])) break;
+  const ri = L.findIndex(l => /remet/.test(n(l))); if (ri > 0) L = L.slice(0, ri);
+  L = L.filter(l => !/devolu|emitente|nota fiscal|danfe|\bnf-?e\b|\bpeso\b|\bvolume\b|pacote \d|pedido|envio previsto|\bsku\b|coleta/.test(n(l)));
+  const street = /\b(rua|r\.|av\.?|avenida|travessa|tv\.?|alameda|al\.|estrada|estr\.|rodovia|rod\.|pra[çc]a|largo|viela|servid[aã]o|quadra|qd|beco|ladeira|condom[ií]nio)\b/i;
+  const cepRx = /\b(\d{5})[-.\s]?(\d{3})\b/;
+  let i = L.findIndex(l => street.test(l) && !/^bairro/i.test(l));
+  let addr = '', bairro = '', city = '', cep = '';
+  if (i >= 0) {
+    addr = L[i];
+    // continuação quebrada em outra linha ("Espírito" + "Santo")
+    const nx = L[i + 1]; if (nx && !/[:;]/.test(nx) && !cepRx.test(nx) && !/^bairro/i.test(nx) && /^[A-Za-zÀ-ú]+$/.test(nx) && nx.length <= 14) { addr += ' ' + nx; L.splice(i + 1, 1); }
   }
-  return pick.join('\n');
+  for (const l of L) {
+    const b = l.match(/^bairro\s*[:;.,]?\s*(.+)$/i); if (b && !bairro) bairro = b[1].trim();
+    const c = l.match(/^cidade\s*[:;.,]?\s*(.+)$/i); if (c && !city) city = c[1].trim();
+    const m = l.match(cepRx); if (m && !cep && /cep|^\d{5}/i.test(l)) { cep = m[1] + '-' + m[2]; const rest = l.slice(l.indexOf(m[0]) + m[0].length).replace(/^[\s,.-]+/, '').trim(); if (!city && /^[A-ZÀ-Ú][\wÀ-ú ]{2,}/.test(rest)) city = rest; }
+  }
+  if (!addr && !cep) return L.slice(0, 3).join('\n');
+  // sem rótulo "Bairro:": a linha logo depois da rua costuma ser o bairro (Mercado Livre)
+  if (!bairro && i >= 0) { const nb = L[i + 1]; if (nb && !cepRx.test(nb) && !street.test(nb) && /^[A-ZÀ-Ú]/.test(nb) && !/\d{3,}/.test(nb)) bairro = nb.replace(/^bairro\s*[:;.,]?\s*/i, ''); }
+  const parts = [addr || ''];
+  if (bairro && !n(addr).includes(n(bairro))) parts[0] = (parts[0] ? parts[0] + ' - ' : '') + bairro;
+  if (city && !n(parts[0]).includes(n(city.split(/[,-]/)[0]))) parts.push(city);
+  if (cep) parts.push('CEP ' + cep);
+  return parts.filter(Boolean).join(', ');
+}
+// confere pelo CEP (Correios): completa rua, bairro e cidade que a leitura perdeu ou leu errado
+async function refineByCep(txt) {
+  const m = txt.match(/\b(\d{5})-?(\d{3})\b/); if (!m) return txt;
+  let v; try { v = await (await fetch('https://viacep.com.br/ws/' + m[1] + m[2] + '/json/')).json(); } catch (e) { return txt; }
+  if (!v || v.erro || !v.localidade) return txt;
+  const n = t => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  const words = (v.logradouro || '').split(/\s+/).filter(w => w.length >= 4 && !/^(rua|avenida|travessa|alameda|estrada|rodovia|praca|doutor|coronel)$/.test(n(w)));
+  const hasStreet = /\b(rua|r\.|av\.?|avenida|travessa|alameda|estrada|rodovia|pra[çc]a)\b/i.test(txt);
+  const same = words.length && words.some(w => n(txt).includes(n(w)));
+  let out = txt;
+  if (v.logradouro && (!hasStreet || same)) {
+    // número e complemento lidos da etiqueta
+    const num = (txt.match(/,\s*(\d{1,5})\b/) || txt.match(/\b(\d{1,5})\b(?!-?\d{3}\b)/) || [])[1];
+    const comp = (txt.match(/\b((?:casa|apto?|apartamento|bloco|bl|sala|loja|fundos|lote|lt|qd|quadra)\.?\s*[\w-]{0,6})/i) || [])[1];
+    out = v.logradouro + (num ? ', ' + num : '') + (comp ? ', ' + comp.toUpperCase() : '') + (v.bairro ? ' - ' + v.bairro : '') + ', ' + v.localidade + ' - ' + v.uf + ', CEP ' + v.cep;
+  } else if (!n(out).includes(n(v.localidade))) out += ', ' + v.localidade + ' - ' + v.uf;
+  return out;
 }
 
 /* ---------- lista de planejamento ---------- */
@@ -918,37 +961,43 @@ function geoPut(key, v) { // guarda o endereço achado; acima de 3000, apaga os 
   if (ks.length > 3000) ks.sort((a, b) => (S.geo[a].u || 0) - (S.geo[b].u || 0)).slice(0, ks.length - 2500).forEach(k => delete S.geo[k]);
   save();
 }
+const STATE_RX = /(\b(AC|AL|AP|AM|BA|CE|DF|ES|GO|MA|MT|MS|MG|PA|PB|PR|PE|PI|RJ|RN|RS|RO|RR|SC|SP|SE|TO)\b\s*(,|$|-)|acre|alagoas|amap[áa]|amazonas|bahia|cear[áa]|distrito federal|esp[ií]rito santo|goi[áa]s|maranh[ãa]o|mato grosso|minas gerais|para[ií]ba|paran[áa]|pernambuco|piau[ií]|rio de janeiro|rio grande do|rond[ôo]nia|roraima|santa catarina|s[ãa]o paulo|sergipe|tocantins)/i;
 async function geocode(addr) {
   const c = parseCoord(addr); if (c) return c;
-  const city = S.set.city.trim(), cityName = city.split(',')[0].trim().toLowerCase();
+  const pin = (S.pins || {})[addrKey(addr)]; if (pin) return { lat: pin.lat, lng: pin.lng, bairro: pin.bairro || '', cidade: pin.cidade || '', pinned: true }; // posição que você ajustou
   const cepM = addr.match(/\b(\d{5})-?(\d{3})\b/);
-  const clean = addr.replace(/\bcep:?\s*\d{5}-?\d{3}\b/ig, '').replace(/\b\d{5}-?\d{3}\b/g, '').replace(/\s{2,}/g, ' ').replace(/[,\s-]+$/, '').trim();
-  const withCity = s => city && !s.toLowerCase().includes(cityName) ? s + ', ' + city : s;
+  const clean = addr.replace(/\bcep:?\s*\d{5}-?\d{3}\b/ig, '').replace(/\b\d{5}-?\d{3}\b/g, '').replace(/\bbairro\s*[:;]\s*/ig, '- ').replace(/\s{2,}/g, ' ').replace(/[,\s-]+$/, '').trim();
+  // o CEP diz a cidade certa; sem CEP, se o endereço já traz estado, não junta a cidade configurada
+  let vc = null;
+  if (cepM) { try { const v = await (await fetch('https://viacep.com.br/ws/' + cepM[1] + cepM[2] + '/json/')).json(); if (v && !v.erro && v.localidade) vc = v; } catch (e) {} }
+  const nrm = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const vcWords = vc ? (vc.logradouro || '').split(/\s+/).filter(w => w.length >= 4 && !/^(rua|avenida|travessa|alameda|estrada|rodovia|praca|doutor|coronel)$/.test(nrm(w))) : [];
+  const vcStreet = vc && vc.logradouro && (vcWords.some(w => nrm(clean).includes(nrm(w))) || !/\b(rua|r\.|av\.?|avenida|travessa|alameda|estrada|rodovia)\b/i.test(clean));
+  const city = vc && (vcStreet || nrm(clean).includes(nrm(vc.localidade))) ? vc.localidade + ', ' + vc.uf : (STATE_RX.test(clean) ? '' : S.set.city.trim());
+  const cityName = city.split(',')[0].trim();
+  const withCity = s => city && !nrm(s).includes(nrm(cityName)) ? s + ', ' + city : s;
+  const cidadeOut = vc ? vc.localidade + ' - ' + vc.uf : '';
   const key = withCity(clean).toLowerCase() + (cepM ? '|' + cepM[0] : '');
   if (S.geo[key]) { S.geo[key].u = Date.now(); return S.geo[key]; }
   // tira complementos (apto 12, bloco B, casa 2, sala 3, fundos…) que atrapalham a busca
   const bare = clean.replace(/\b(apto?|apartamento|ap|bloco|bl|casa|cs|sala|sl|loja|lj|conjunto|cj|andar|lote|lt|kitnet|box)\.?\s*(n[º°o.]?\s*)?\d+[a-z]?\b/gi, ' ')
     .replace(/\b(bloco|bl)\.?\s+[a-z]\b/gi, ' ').replace(/\b(fundos|frente|cobertura|t[ée]rreo)\b/gi, ' ').replace(/\s*[-,]\s*(?=[-,]|$)/g, '').replace(/\s{2,}/g, ' ').trim();
   const noBairro = t => t.replace(/\s*-\s*[^,\d]*$/, '');
-  const tries = [withCity(bare), withCity(noBairro(bare)), withCity(clean), withCity(noBairro(clean))];
+  const tries = [];
+  if (vcStreet) { const nm0 = clean.match(/,\s*(\d+)/) || clean.match(/\b(\d{1,5})\b/); tries.push(vc.logradouro + (nm0 ? ', ' + nm0[1] : '') + ', ' + vc.localidade + ', ' + vc.uf); }
+  tries.push(withCity(bare), withCity(noBairro(bare)), withCity(clean), withCity(noBairro(clean)));
   // o mapa às vezes cadastra a rua sem o título ("Avenida Aristides Campos" x "Avenida Doutor Aristides Campos")
   const TITLE = /\b(doutor|dr\.?|doutora|dra\.?|professor|prof\.?|professora|profa\.?|coronel|cel\.?|capit[ãa]o|cap\.?|engenheiro|eng\.?|padre|pe\.?|presidente|pres\.?|governador|gov\.?|prefeito|senador|deputado|desembargador|monsenhor|major|general|tenente|ten\.?|sargento|almirante|marechal|brigadeiro|comendador|vereador|ministro)\s+/gi;
   const noTitle = t => t.replace(TITLE, '').replace(/\s{2,}/g, ' ');
   if (TITLE.test(bare)) { TITLE.lastIndex = 0; tries.push(withCity(noTitle(bare)), withCity(noTitle(noBairro(bare)))); }
-  let vc = null;
-  if (cepM) {
-    try { const v = await (await fetch('https://viacep.com.br/ws/' + cepM[1] + cepM[2] + '/json/')).json();
-      if (v && v.logradouro) { vc = v; const nm = clean.match(/,\s*(\d+)/) || clean.match(/\b(\d{1,5})\b/);
-        const lg = v.logradouro, tail = ', ' + v.localidade + ', ' + v.uf;
-        tries.push(lg + (nm ? ', ' + nm[1] : '') + tail, lg + ', ' + v.bairro + tail, noTitle(lg) + (nm ? ', ' + nm[1] : '') + tail, noTitle(lg) + tail); }
-      else if (v && v.localidade) vc = v; } catch (e) {}
-  }
-  for (const t of [...new Set(tries)]) { const r = await nominatim(t); if (r) { if (!r.bairro && vc && vc.bairro) r.bairro = vc.bairro; geoPut(key, r); return r; } }
+  if (vcStreet) { const nm = clean.match(/,\s*(\d+)/) || clean.match(/\b(\d{1,5})\b/), lg = vc.logradouro, tail = ', ' + vc.localidade + ', ' + vc.uf;
+    tries.push(lg + ', ' + vc.bairro + tail, noTitle(lg) + (nm ? ', ' + nm[1] : '') + tail, noTitle(lg) + tail); }
+  for (const t of [...new Set(tries)]) { const r = await nominatim(t); if (r) { if (vc && vc.bairro && (!r.bairro || vcStreet)) r.bairro = vc.bairro; if (cidadeOut) r.cidade = cidadeOut; geoPut(key, r); return r; } }
   // último recurso: centro do bairro, marcado como aproximado
   const bm = bare.match(/\s-\s*([^,\d-][^,\d]*?)\s*(,|$)/), bairro = (vc && vc.bairro) || (bm && bm[1].trim());
   if (bairro && bairro.length > 2) {
-    const r = await nominatim(bairro + ', ' + (vc ? vc.localidade + ', ' + vc.uf : city || ''));
-    if (r) { const a = { ...r, approx: bairro }; geoPut(key, a); return a; }
+    const r = await nominatim(bairro + ', ' + (vc ? vc.localidade + ', ' + vc.uf : city || S.set.city || ''));
+    if (r) { const a = { ...r, approx: bairro, cidade: cidadeOut }; geoPut(key, a); return a; }
   }
   return null;
 }
@@ -973,7 +1022,7 @@ let bgRun = Promise.resolve(), bgActive = false, bgPause = false;
 async function locate(s) {
   let c = null; try { c = await geocode(s.addr); } catch (e) {}
   s.geoKey = s.addr;
-  if (c) { s.lat = c.lat; s.lng = c.lng; delete s.bad; if (c.approx) s.approx = c.approx; else delete s.approx; if (c.bairro || c.approx) s.bairro = c.bairro || c.approx; applyMemo(s); } else s.bad = true;
+  if (c) { s.lat = c.lat; s.lng = c.lng; delete s.bad; if (c.approx) s.approx = c.approx; else delete s.approx; if (c.bairro || c.approx) s.bairro = c.bairro || c.approx; if (c.cidade) s.cidade = c.cidade; if (c.pinned) s.moved = true; applyMemo(s); } else s.bad = true;
   save(); return !!c;
 }
 function bgGeocode() {
@@ -1198,8 +1247,20 @@ function live() {
 }
 function loadSpot(i, n) { const f = i / n; if (isMoto()) return f < .3 ? 'Mochila (os primeiros)' : f < .65 ? 'Baú, por cima' : 'Fundo do baú';
   return f < 1 / 3 ? 'Banco do passageiro / frente' : f < 2 / 3 ? 'Banco de trás' : 'Porta-malas (fundo)'; }
-const navW = s => 'https://waze.com/ul?navigate=yes&ll=' + s.lat + ',' + s.lng;
-const navG = s => 'https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=' + s.lat + ',' + s.lng;
+// texto do endereço para o Waze: rua, número, bairro e cidade, sem complemento nem CEP
+function navText(s) {
+  let t = s.addr.replace(/\bcep:?\s*\d{5}-?\d{3}\b/ig, '').replace(/\b\d{5}-?\d{3}\b/g, '').replace(/\bbairro\s*[:;]\s*/ig, '- ')
+    .replace(/,?\s*\b(apto?|apartamento|ap|bloco|bl|casa|cs|sala|sl|loja|lj|conjunto|cj|andar|lote|lt|kitnet|box)\.?\s*(n[º°o.]?\s*)?\d+[a-z]?\b/gi, '')
+    .replace(/\s*[-,]\s*(?=[-,]|$)/g, '').replace(/\s+-\s+/g, ', ').replace(/\s{2,}/g, ' ').replace(/^[\s,-]+|[\s,-]+$/g, '').trim();
+  const nrm = x => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  if (s.cidade) { if (!nrm(t).includes(nrm(s.cidade.split(' - ')[0]))) t += ', ' + s.cidade; }
+  else if (!STATE_RX.test(t) && S.set.city && !nrm(t).includes(nrm(S.set.city.split(',')[0]))) t += ', ' + S.set.city;
+  return t;
+}
+// pelo endereço (o Waze acha melhor que o nosso mapa); pelo pino só se você ajustou o pino, colou coordenadas ou escolheu isso
+const byPin = s => S.set.navBy === 'pin' || s.moved || !!parseCoord(s.addr);
+const navW = s => byPin(s) ? 'https://waze.com/ul?navigate=yes&ll=' + s.lat + ',' + s.lng : 'https://waze.com/ul?q=' + encodeURIComponent(navText(s)) + '&navigate=yes';
+const navG = s => 'https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=' + (byPin(s) ? s.lat + ',' + s.lng : encodeURIComponent(navText(s)));
 const phoneDigits = p => { let d = (p || '').replace(/\D/g, '').replace(/^0+/, ''); if (d.length >= 10 && d.length <= 11) d = '55' + d; return d; };
 
 /* ---------- concluir parada ---------- */
@@ -1294,7 +1355,7 @@ function renderRoute() {
     }
     nc.append(c);
   } else {
-    const c = el('div', 'card'); c.append(el('h2', null, L.all.length ? '🎉 Todas as paradas concluídas' : 'Sem paradas'), el('p', 'hint', 'Veja quanto sobrou na aba Ganhos e encerre o dia por lá.'));
+    const c = el('div', 'card'); c.append(el('h2', null, L.all.length ? '🎉 Todas as paradas concluídas' : 'Sem paradas'), el('p', 'hint', 'Veja quanto sobrou e encerre o dia na aba Ganhos.'), btn('Ir para Encerrar o dia', () => showTab('money'), 'primary'));
     nc.append(c);
   }
 
@@ -1333,6 +1394,12 @@ function renderRoute() {
   drawMap(L);
   if (driveOn) renderDrive(L);
 }
+let cancelArm = 0;
+$('#cancelRouteBtn').onclick = () => {
+  if (S.stops.some(s => s.st !== 'pending')) { status('#routeStatus', 'Já tem entrega marcada nesta rota. Para fechar, use Ganhos → Encerrar o dia.', true); return; }
+  if (Date.now() - cancelArm > 4000) { cancelArm = Date.now(); status('#routeStatus', 'Toque de novo em Cancelar esta rota para confirmar. Os endereços voltam para a lista do Planejar.', true); return; }
+  cancelRoute(); showTab('plan'); status('#optStatus', 'Rota cancelada. Os endereços continuam na lista.');
+};
 $('#loadBtn').onclick = () => { showLoad = !showLoad; renderRoute(); };
 function move(id, delta) {
   const o = S.route.order, pendIds = o.filter(x => byId(x) && byId(x).st === 'pending');
@@ -1353,7 +1420,10 @@ function drawMap(L) {
   L.done.forEach(s => window.L.marker([s.lat, s.lng], { icon: icon('✓', 'ok') }).addTo(layer));
   L.pend.forEach(s => { seq.push(s);
     const mk = window.L.marker([s.lat, s.lng], { icon: icon(s.n), draggable: true }).bindPopup(el('div', null, '#' + s.n + ' ' + s.addr)).addTo(layer);
-    mk.on('dragend', () => { const p = mk.getLatLng(); s.lat = p.lat; s.lng = p.lng; s.moved = true; delete s.approx; save(); status('#routeStatus', 'Posição de #' + s.n + ' ajustada. Toque em Reotimizar daqui para recalcular.'); }); });
+    mk.on('dragend', () => { const p = mk.getLatLng(); s.lat = p.lat; s.lng = p.lng; s.moved = true; delete s.approx;
+      S.pins = S.pins || {}; S.pins[addrKey(s.addr)] = { lat: p.lat, lng: p.lng, bairro: s.bairro || '', cidade: s.cidade || '', ts: Date.now() };
+      const ks = Object.keys(S.pins); if (ks.length > 2000) ks.sort((a, b) => S.pins[a].ts - S.pins[b].ts).slice(0, ks.length - 1800).forEach(k => delete S.pins[k]);
+      save(); status('#routeStatus', 'Posição de #' + s.n + ' salva: o Waze vai para esse pino e, da próxima vez, esse endereço já vem no lugar certo. Toque em Reotimizar para recalcular a ordem.'); }); });
   if (S.route.endC) { seq.push(S.route.endC); window.L.marker([S.route.endC.lat, S.route.endC.lng], { icon: icon('F', 'start') }).addTo(layer); }
   else if (S.route.round) seq.push(o);
   const line = window.L.polyline(seq.map(p => [p.lat, p.lng]), { color: getComputedStyle(document.documentElement).getPropertyValue('--accent').trim(), weight: 4, opacity: .9, dashArray: '1 8', lineCap: 'round' }).addTo(layer);
@@ -1411,6 +1481,11 @@ $('#csvBtn').onclick = () => {
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'entregas-' + new Date().toISOString().slice(0, 10) + '.csv'; a.click();
 };
 let closeArm = 0;
+function armBtn(sel) { const b = $(sel), old = b.textContent; b.textContent = '⚠️ Toque de novo para confirmar'; setTimeout(() => { if (b.textContent.startsWith('⚠️')) { b.textContent = old; renderMoney(); } }, 4000); }
+function cancelRoute() { // rota sem nenhuma entrega feita: volta tudo para o Planejar
+  if (S.stops.some(s => s.st !== 'pending')) return false;
+  if (driveOn) setDrive(false); S.route = null; S.day = null; S.stops.forEach(s => delete s.n); save(); renderRoute(); renderPlan(); renderMoney(); return true;
+}
 // dia que ficou aberto de uma data anterior (esqueceu de encerrar)
 function staleDay() {
   if (!S.day || !S.day.start) return null;
@@ -1420,8 +1495,11 @@ function staleDay() {
 function checkStale() { const st = staleDay(); if (st && !st.n) { S.day = null; save(); } } // dia aberto sem nenhuma entrega: só zera
 $('#closeDay').onclick = () => {
   const m = money(), st = staleDay();
-  if (!m.done && !m.fail) { status('#moneyStatus', 'Nenhuma entrega concluída hoje ainda.', true); return; }
-  if (Date.now() - closeArm > 4000) { closeArm = Date.now(); status('#moneyStatus', 'Toque de novo para salvar ' + (st ? 'o dia ' + st.label : 'o dia') + ' no histórico e limpar as paradas concluídas. Baixe o relatório antes se quiser guardar.', true); return; }
+  if (!m.done && !m.fail) {
+    if (!S.route) { status('#moneyStatus', 'Nenhuma entrega concluída hoje ainda.', true); return; }
+    if (Date.now() - closeArm > 4000) { closeArm = Date.now(); armBtn('#closeDay'); status('#moneyStatus', 'Nenhuma entrega foi feita. Toque de novo para cancelar a rota (os endereços voltam para a lista do Planejar).', true); return; }
+    cancelRoute(); status('#moneyStatus', 'Rota cancelada. Os endereços continuam na lista do Planejar.'); return; }
+  if (Date.now() - closeArm > 4000) { closeArm = Date.now(); armBtn('#closeDay'); status('#moneyStatus', 'Toque de novo para salvar ' + (st ? 'o dia ' + st.label : 'o dia') + ' no histórico e limpar as paradas concluídas. Baixe o relatório antes se quiser guardar.', true); return; }
   const end = m.end || Date.now();
   if (S.day && S.day.pz) { S.day.pauses = [...(S.day.pauses || []), { s: S.day.pz, e: st ? Math.max(S.day.pz, end) : Date.now() }]; S.day.pz = null; }
   logDay(m);
@@ -1543,7 +1621,7 @@ function renderDrive(L) {
     c.append(b2); box.append(mn, c); return; }
   if (!nx) { D.classList.remove('arrived');
     const mn = el('div', 'd-main'); mn.append(el('div', 'd-state', 'Rota concluída'), el('div', 'd-pk', '🎉'), el('div', 'd-addr', 'Todas as paradas feitas'), el('div', 'd-meta', 'Lucro do dia até agora: ' + brl(m.net)));
-    const c = el('div', 'd-ctl'); c.append(btn('Sair do modo ' + V().noun, () => setDrive(false), 'primary big')); box.append(mn, c); return; }
+    const c = el('div', 'd-ctl'); c.append(btn('Encerrar o dia', () => { setDrive(false); showTab('money'); }, 'primary big'), btn('Sair do modo ' + V().noun, () => setDrive(false), 'big')); box.append(mn, c); return; }
   const e = L.eta[nx.id], here = driveArr === nx.id; D.classList.toggle('arrived', here);
   const mn = el('div', 'd-main');
   mn.append(el('div', 'd-state', here ? '📍 Você chegou' : e.walk ? '🚶 Próxima a pé' : 'Próxima parada'), el('div', 'd-pk', grp.map(s => '#' + s.n).join(' ')));
