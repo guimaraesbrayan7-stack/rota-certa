@@ -413,6 +413,7 @@ button.retry{border-color:color-mix(in srgb,var(--accent) 50%,transparent);color
         <div><label for="svc">Minutos em cada parada</label><input id="svc" type="number" min="0" max="30" inputmode="numeric"></div>
         <div><label for="svcAuto">Usar meu tempo real</label><select id="svcAuto"><option value="1">Sim, quando tiver medido</option><option value="">Não, usar o número ao lado</option></select></div>
         <p class="hint full" id="dwellInfo"></p>
+        <p class="hint full" id="pinInfo"></p>
       </div>
     </div>
     <div class="card">
@@ -715,7 +716,7 @@ function showTab(t) {
   try { navigator.vibrate && navigator.vibrate(8); } catch (e) {}
   setTimeout(syncWatch, 0);
   if (t === 'car') renderCar();
-  if (t === 'prefs') renderDwell();
+  if (t === 'prefs') { renderDwell(); renderPinInfo(); }
   if (t === 'route') { renderRoute(); keepAwake(); }
   if (t === 'money') { renderMoney(); renderBackup(); renderReports(); }
   if (t === 'plan') renderPlan();
@@ -964,7 +965,7 @@ function geoPut(key, v) { // guarda o endereço achado; acima de 3000, apaga os 
 const STATE_RX = /(\b(AC|AL|AP|AM|BA|CE|DF|ES|GO|MA|MT|MS|MG|PA|PB|PR|PE|PI|RJ|RN|RS|RO|RR|SC|SP|SE|TO)\b\s*(,|$|-)|acre|alagoas|amap[áa]|amazonas|bahia|cear[áa]|distrito federal|esp[ií]rito santo|goi[áa]s|maranh[ãa]o|mato grosso|minas gerais|para[ií]ba|paran[áa]|pernambuco|piau[ií]|rio de janeiro|rio grande do|rond[ôo]nia|roraima|santa catarina|s[ãa]o paulo|sergipe|tocantins)/i;
 async function geocode(addr) {
   const c = parseCoord(addr); if (c) return c;
-  const pin = (S.pins || {})[addrKey(addr)]; if (pin) return { lat: pin.lat, lng: pin.lng, bairro: pin.bairro || '', cidade: pin.cidade || '', pinned: true }; // posição que você ajustou
+  const pin = (S.pins || {})[addrKey(addr)]; if (pin) return { lat: pin.lat, lng: pin.lng, bairro: pin.bairro || '', cidade: pin.cidade || '', pinned: !pin.learned }; // posição ajustada por você ou aprendida numa entrega
   const cepM = addr.match(/\b(\d{5})-?(\d{3})\b/);
   const clean = addr.replace(/\bcep:?\s*\d{5}-?\d{3}\b/ig, '').replace(/\b\d{5}-?\d{3}\b/g, '').replace(/\bbairro\s*[:;]\s*/ig, '- ').replace(/\s{2,}/g, ' ').replace(/[,\s-]+$/, '').trim();
   // o CEP diz a cidade certa; sem CEP, se o endereço já traz estado, não junta a cidade configurada
@@ -1001,6 +1002,27 @@ async function geocode(addr) {
   }
   return null;
 }
+
+/* ---------- o app aprende onde fica cada endereço ---------- */
+// ao marcar "Entregue", a posição do GPS naquele momento é a posição real do endereço
+async function learnPos(list) {
+  let pos = lastPos && Date.now() - lastPos.ts < 120000 ? lastPos : null;
+  if (!pos) { try { const g = await new Promise((res, rej) => navigator.geolocation.getCurrentPosition(res, rej, { enableHighAccuracy: true, maximumAge: 30000, timeout: 8000 }));
+    pos = { lat: g.coords.latitude, lng: g.coords.longitude, acc: g.coords.accuracy, speed: g.coords.speed, ts: Date.now() }; } catch (e) { return; } }
+  if (!(pos.acc <= 50) || (pos.speed != null && pos.speed > 3)) return; // GPS impreciso ou já andando: não aprende
+  S.pins = S.pins || {}; let n = 0;
+  list.forEach(s => {
+    if (s.lat == null || parseCoord(s.addr)) return;
+    const k = addrKey(s.addr), old = S.pins[k];
+    if (old && !old.learned) return; // pino que você arrastou vale mais
+    if (hav(pos, s) > (s.approx ? 4 : 1.5)) return; // longe demais do esperado: provavelmente marcou em outro lugar
+    S.pins[k] = { lat: pos.lat, lng: pos.lng, bairro: s.bairro || '', cidade: s.cidade || '', ts: Date.now(), learned: true }; n++;
+    S.stops.filter(x => x.st === 'pending' && addrKey(x.addr) === k).forEach(x => { x.lat = pos.lat; x.lng = pos.lng; delete x.approx; });
+  });
+  if (n) { const ks = Object.keys(S.pins); if (ks.length > 2000) ks.sort((a, b) => S.pins[a].ts - S.pins[b].ts).slice(0, ks.length - 1800).forEach(k => delete S.pins[k]); save(); }
+}
+function renderPinInfo() { const b = $('#pinInfo'); if (!b) return; const v = Object.values(S.pins || {}), l = v.filter(x => x.learned).length, m = v.length - l;
+  b.textContent = v.length ? 'O app já conhece a posição exata de ' + v.length + ' endereço(s): ' + l + ' aprendido(s) nas entregas' + (m ? ' e ' + m + ' que você ajustou no mapa' : '') + '.' : 'Quando você marca Entregue, o app guarda a posição real do endereço para as próximas vezes.'; }
 
 /* ---------- tempo real por parada ---------- */
 function recordDwell(list) { // da chegada (GPS) até marcar entregue, dividido pelos pacotes do endereço
@@ -1271,7 +1293,7 @@ function finish(s, st, reason, quiet, plus) {
   s.st = st; s.reason = reason || ''; s.at = Date.now() + (plus || 0);
   if (st === 'done' && S.set.askRecv) s.recv = { who: recv.who, name: recv.name.trim() }; else delete s.recv;
   if (!S.day) S.day = { start: Date.now() };
-  if (!quiet) { if (st === 'done') recordDwell([s]); recv = { who: 'Cliente', name: '' }; save(); renderRoute(); }
+  if (!quiet) { if (st === 'done') { recordDwell([s]); learnPos([s]); } recv = { who: 'Cliente', name: '' }; save(); renderRoute(); }
 }
 function retryLater(list) {
   const ids = list.map(s => s.id);
@@ -1289,7 +1311,7 @@ function goNext(prev) { // abre a navegação na próxima parada (precisa rodar 
   if (!S.set.autoNav) return;
   window.open(S.set.autoNav === 'waze' ? navW(nx) : navG(nx), '_blank');
 }
-function finishMany(list, st, reason) { if (st === 'done') recordDwell(list); list.forEach((s, i) => finish(s, st, reason, true, i)); recv = { who: 'Cliente', name: '' }; save(); renderRoute(); }
+function finishMany(list, st, reason) { if (st === 'done') { recordDwell(list); learnPos(list); } list.forEach((s, i) => finish(s, st, reason, true, i)); recv = { who: 'Cliente', name: '' }; save(); renderRoute(); }
 function undo(s) { s.st = 'pending'; s.reason = ''; s.at = null; s.km = 0; if (S.route) delete S.route.park; save(); renderRoute(); }
 async function addPhoto(s) {
   const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.capture = 'environment';
@@ -1421,7 +1443,7 @@ function drawMap(L) {
   L.pend.forEach(s => { seq.push(s);
     const mk = window.L.marker([s.lat, s.lng], { icon: icon(s.n), draggable: true }).bindPopup(el('div', null, '#' + s.n + ' ' + s.addr)).addTo(layer);
     mk.on('dragend', () => { const p = mk.getLatLng(); s.lat = p.lat; s.lng = p.lng; s.moved = true; delete s.approx;
-      S.pins = S.pins || {}; S.pins[addrKey(s.addr)] = { lat: p.lat, lng: p.lng, bairro: s.bairro || '', cidade: s.cidade || '', ts: Date.now() };
+      S.pins = S.pins || {}; S.pins[addrKey(s.addr)] = { learned: false, lat: p.lat, lng: p.lng, bairro: s.bairro || '', cidade: s.cidade || '', ts: Date.now() };
       const ks = Object.keys(S.pins); if (ks.length > 2000) ks.sort((a, b) => S.pins[a].ts - S.pins[b].ts).slice(0, ks.length - 1800).forEach(k => delete S.pins[k]);
       save(); status('#routeStatus', 'Posição de #' + s.n + ' salva: o Waze vai para esse pino e, da próxima vez, esse endereço já vem no lugar certo. Toque em Reotimizar para recalcular a ordem.'); }); });
   if (S.route.endC) { seq.push(S.route.endC); window.L.marker([S.route.endC.lat, S.route.endC.lng], { icon: icon('F', 'start') }).addTo(layer); }
@@ -1535,7 +1557,7 @@ function startWatch(high) { // preciso perto da parada; econômico quando ainda 
 }
 function checkNow() { if (arriveOn()) navigator.geolocation.getCurrentPosition(onPos, () => {}, { enableHighAccuracy: true, maximumAge: 3000, timeout: 15000 }); }
 function onPos(p) {
-  const acc = p.coords.accuracy || 0; lastPos = { lat: p.coords.latitude, lng: p.coords.longitude, ts: Date.now() };
+  const acc = p.coords.accuracy || 0; lastPos = { lat: p.coords.latitude, lng: p.coords.longitude, ts: Date.now(), acc, speed: p.coords.speed };
   const L = live(); if (!L) return;
   const Rk = num(S.set.arriveM) / 1000; if (!Rk) return;
   { const nx0 = L.pend[0]; if (nx0 && watchId != null) { const eff = hav(lastPos, nx0) - Math.min(acc, 1500) / 1000;
@@ -1551,7 +1573,7 @@ function onPos(p) {
   let d = hav(lastPos, nx);
   const near = Rk + Math.min(acc, 40) / 1000;
   if (d > near) { // parado perto de outra parada da lista? então ela vira a próxima
-    const o = L.pend.find(s => !grp.includes(s) && hav(lastPos, s) <= near);
+    const o = L.pend.find(s => !grp.includes(s) && !s.approx && hav(lastPos, s) <= near);
     const slow = p.coords.speed == null || p.coords.speed < 2.5;
     if (o && slow) { nearSince[o.id] = nearSince[o.id] || Date.now();
       if (Date.now() - nearSince[o.id] >= 25000) { delete nearSince[o.id];
@@ -1561,6 +1583,7 @@ function onPos(p) {
         renderRoute(); const L2 = live(); grp = headGroup(L2); nx = grp[0]; d = hav(lastPos, nx); } }
     else nearSince = {};
   }
+  if (nx.approx) { gpsBadge('Aviso de chegada pausado nesta parada: posição aproximada (o app aprende quando você marcar Entregue)'); return; }
   if (d <= near) {
     if (arrived !== nx.id) { arrived = nx.id; if (!nx.arr) { nx.arr = Date.now(); save(); }
       if (driveOn) { driveArr = nx.id; renderDrive(L); beep(); speak(arriveText(grp)); }
