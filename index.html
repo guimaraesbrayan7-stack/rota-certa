@@ -710,6 +710,7 @@ function showTab(t) {
   window.scrollTo(0, 0);
 }
 async function keepAwake() { try { if ('wakeLock' in navigator && !wake) { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => wake = null); } } catch (e) {} }
+document.addEventListener('visibilitychange', () => { if (!document.hidden) renderAlerts(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('#tab-route').hidden) { keepAwake(); renderRoute(); checkNow(); } syncWatch(); });
 document.querySelectorAll('nav.tabs button').forEach(b => b.onclick = () => showTab(b.dataset.tab));
 
@@ -1114,6 +1115,7 @@ async function buildRoute(reopt, simOnly) {
   return tomorrow + (bad ? bad + ' endereço(s) não encontrado(s) ficaram fora da rota. Corrija na aba Planejar.' : '');
 }
 $('#optBtn').onclick = async () => {
+  const st = staleDay(); if (st && st.n) { status('#optStatus', 'Antes, encerre o dia ' + st.label + ' (aba Ganhos → Encerrar o dia), pra não misturar com as entregas de hoje.', true); renderAlerts(); return; }
   $('#optBtn').disabled = true;
   try { const w = await buildRoute(false); renderPlan(); status('#optStatus', w || 'Rota pronta.', !!w); showTab('route'); status('#routeStatus', w || 'Rota pronta. Boa entrega!', !!w); }
   catch (e) { status('#optStatus', e.message, true); renderPlan(); }
@@ -1379,7 +1381,9 @@ function summaryText(m) {
     'Lucro: ' + brl(m.net) + (m.hours ? ' (' + brl(m.net / m.hours) + '/h)' : '') + (m.pauseMin ? '\nPausas: ' + dur(m.pauseMin * 60) + ' (fora da conta do lucro por hora)' : '');
 }
 function renderMoney() {
-  const m = money();
+  const m = money(), st = staleDay();
+  $('#closeDay').textContent = st ? 'Encerrar o dia ' + st.label : 'Encerrar o dia';
+  if (st && !$('#moneyStatus').textContent) status('#moneyStatus', 'O dia ' + st.label + ' ficou aberto. Encerre para ele ir pro histórico com a data certa.', true);
   $('#mGross').textContent = brl(m.gross); $('#mCost').textContent = brl(m.cost);
   $('#mNet').textContent = brl(m.net); $('#mNet').className = m.net < 0 ? 'neg' : '';
   $('#mBreak').textContent = 'Gastos = combustível ' + brl(m.fuel) + ' + desgaste ' + V().of + ' ' + brl(m.wear) + ' + outros ' + brl(num(S.set.other)) +
@@ -1407,19 +1411,29 @@ $('#csvBtn').onclick = () => {
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'entregas-' + new Date().toISOString().slice(0, 10) + '.csv'; a.click();
 };
 let closeArm = 0;
+// dia que ficou aberto de uma data anterior (esqueceu de encerrar)
+function staleDay() {
+  if (!S.day || !S.day.start) return null;
+  const fin = S.stops.filter(s => s.st !== 'pending' && s.at), last = fin.length ? Math.max(...fin.map(s => s.at)) : S.day.start;
+  return dayKey(last) !== dayKey(Date.now()) ? { n: fin.length, last, label: new Date(last).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) } : null;
+}
+function checkStale() { const st = staleDay(); if (st && !st.n) { S.day = null; save(); } } // dia aberto sem nenhuma entrega: só zera
 $('#closeDay').onclick = () => {
-  const m = money();
+  const m = money(), st = staleDay();
   if (!m.done && !m.fail) { status('#moneyStatus', 'Nenhuma entrega concluída hoje ainda.', true); return; }
-  if (Date.now() - closeArm > 4000) { closeArm = Date.now(); status('#moneyStatus', 'Toque de novo para salvar o dia no histórico e limpar as paradas concluídas. Baixe o relatório antes se quiser guardar.', true); return; }
-  if (S.day && S.day.pz) { S.day.pauses = [...(S.day.pauses || []), { s: S.day.pz, e: Date.now() }]; S.day.pz = null; }
+  if (Date.now() - closeArm > 4000) { closeArm = Date.now(); status('#moneyStatus', 'Toque de novo para salvar ' + (st ? 'o dia ' + st.label : 'o dia') + ' no histórico e limpar as paradas concluídas. Baixe o relatório antes se quiser guardar.', true); return; }
+  const end = m.end || Date.now();
+  if (S.day && S.day.pz) { S.day.pauses = [...(S.day.pauses || []), { s: S.day.pz, e: st ? Math.max(S.day.pz, end) : Date.now() }]; S.day.pz = null; }
   logDay(m);
-  S.hist.push({ ts: Date.now(), d: dayKey(m.start || Date.now()), date: new Date().toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }), done: m.done, fail: m.fail, km: m.km, gross: m.gross, cost: m.cost, net: m.net, hours: m.hours, pauseMin: m.pauseMin, veh: S.set.vehicle });
+  S.hist.push({ ts: end, d: dayKey(m.start || end), date: new Date(end).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }), done: m.done, fail: m.fail, km: m.km, gross: m.gross, cost: m.cost, net: m.net, hours: m.hours,
+    pauseMin: Math.round(pausedMs(m.start || end, end) / 60000), veh: S.set.vehicle });
+  S.hist.sort((a, b) => a.ts - b.ts);
   S.hist = S.hist.slice(-400);
   S.stops = S.stops.filter(s => s.st === 'pending'); S.stops.forEach(s => { delete s.n; if (s.prio0 != null) s.prio = s.prio0; delete s.prio0; delete s.tries; });
   if (S.set.odo !== '') { S.set.odo = String(Math.round(num(S.set.odo) + m.km)); $('#odo').value = S.set.odo; }
   S.route = null; S.day = null; S.set.other = ''; S.set.extraKm = ''; S.set.routePay = ''; $('#other').value = ''; $('#extraKm').value = ''; $('#routePay').value = '';
   renderAlerts(); renderSim();
-  clearPhotos(); save(); renderMoney(); renderReports(); status('#moneyStatus', 'Dia encerrado e salvo no histórico.');
+  clearPhotos(); save(); renderMoney(); renderReports(); status('#moneyStatus', (st ? 'Dia ' + st.label : 'Dia') + ' encerrado e salvo no histórico.');
 };
 
 /* ---------- aviso de chegada (GPS) ---------- */
@@ -2156,8 +2170,10 @@ $('#addMaint').onclick = () => { const n = $('#newMaintName').value.trim(), k = 
 function renderAlerts() {
   const due = S.maint.map(m => [m, maintState(m)]).filter(([, s]) => s.cls);
   const bkDue = S.hist.length > 0 && (!S.lastBackup || Date.now() - S.lastBackup > 7 * 864e5);
-  const b = $('#alertBar'); b.hidden = !due.length && !bkDue; b.replaceChildren(); b.dataset.go = due.length ? 'car' : 'money';
-  if (due.length) { b.append(el('b', null, '🔧 Manutenção chegando')); due.forEach(([m, s]) => b.append(el('span', 'meta', m.name + ': ' + s.txt.toLowerCase()))); }
+  checkStale(); const st = staleDay();
+  const b = $('#alertBar'); b.hidden = !due.length && !bkDue && !st; b.replaceChildren(); b.dataset.go = st ? 'money' : due.length ? 'car' : 'money';
+  if (st) b.append(el('b', null, '📅 Você não encerrou o dia ' + st.label + ' (' + st.n + ' entrega' + (st.n > 1 ? 's' : '') + '). Toque para encerrar.'));
+  if (due.length) { b.append(el(st ? 'span' : 'b', st ? 'meta' : null, '🔧 Manutenção chegando')); due.forEach(([m, s]) => b.append(el('span', 'meta', m.name + ': ' + s.txt.toLowerCase()))); }
   if (bkDue) b.append(el('span', due.length ? 'meta' : null, '💾 ' + (S.lastBackup ? 'Seu último backup tem mais de 7 dias.' : 'Você ainda não fez backup dos seus dados.') + ' Toque para salvar.'));
 }
 $('#alertBar').onclick = () => showTab($('#alertBar').dataset.go || 'car');
