@@ -254,7 +254,6 @@ table.bt .bb{height:8px;border-radius:0 4px 4px 0;background:var(--chart);min-wi
 .scan-bar{display:flex;flex-direction:column;gap:10px;background:var(--solid);color:var(--fg);padding:14px max(16px,env(safe-area-inset-right,0px)) calc(14px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
 .scan-msg{font:600 17px var(--display);min-height:1.4em}
 .scan-msg.ok{color:var(--accent)} .scan-msg.bad{color:var(--warn)}
-.sig{width:100%;height:220px;border-radius:14px;border:1px dashed var(--line);background:#fff;touch-action:none;display:block}
 .codes{font-size:12px;color:var(--muted)}
 .vehsel{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .vehsel button{flex-direction:column;gap:4px;font-size:30px;padding:14px;border-radius:18px}
@@ -282,7 +281,7 @@ table.bt .bb{height:8px;border-radius:0 4px 4px 0;background:var(--chart);min-wi
 .d-btns button{min-height:112px;font:700 21px/1.15 var(--display);border-radius:26px;flex-direction:column;gap:6px}
 .d-btns button .ic{font-size:34px;line-height:1}
 .d-btns button.danger{border:2px solid color-mix(in srgb,var(--bad) 55%,transparent);background:color-mix(in srgb,var(--bad) 10%,var(--surface))}
-.d-sec{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.d-sec{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .d-sec>*{min-height:58px;font-size:15px;border-radius:18px}
 .d-reasons{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .d-reasons button{min-height:72px;font:600 16px/1.2 var(--font);border-radius:20px}
@@ -1389,7 +1388,7 @@ function renderRoute() {
     a.append(link('Waze', navW(nx), 'primary'), link('Google Maps', navG(nx), 'primary'));
     a.append(btn(grp.length > 1 ? '✓ Entregar todos (' + grp.length + ')' : '✓ Entregue', () => { finishMany(grp, 'done'); goNext(grp); }, ''),
       btn(grp.length > 1 ? '✗ Nenhum entregue' : '✗ Não entregue', () => { failFor = grp.map(s => s.id); renderRoute(); }, 'danger'));
-    a.append(btn(nx.photo ? '📷 Trocar foto' : '📷 Foto comprovante', () => addPhoto(nx), ''), btn(nx.sig ? '✍️ Refazer assinatura' : '✍️ Assinatura', () => openSign(grp), ''), btn(nx.note ? '📝 Editar nota' : '📝 Anotar', () => { noteFor = nx.id; renderRoute(); }, ''));
+    a.append(btn(nx.photo ? '📷 Trocar foto' : '📷 Foto comprovante', () => addPhoto(nx), ''), btn(nx.note ? '📝 Editar nota' : '📝 Anotar', () => { noteFor = nx.id; renderRoute(); }, ''));
     if (nx.phone) { const d = phoneDigits(nx.phone);
       a.append(link('📣 Avisar cliente', 'https://wa.me/' + d + '?text=' + encodeURIComponent(notifyText(nx, e)), ''));
       a.append(link('📞 Ligar', 'tel:+' + d, '')); }
@@ -1435,7 +1434,6 @@ function renderRoute() {
     li.append(el('div', 'num', s.n || '•'), el('div', 'addr', s.addr), el('div', 'meta', (s.st === 'done' ? 'Entregue' + (s.recv ? ' · ' + s.recv.who + (s.recv.name ? ' (' + s.recv.name + ')' : '') : '') : 'Não entregue: ' + s.reason) + ' às ' + hhmm(s.at)));
     const a = el('div', 'acts'); a.append(btn('Desfazer', () => undo(s)), btn(s.photo ? '📷 Trocar foto' : '📷 Foto', () => addPhoto(s)));
     if (s.photo) { const img = el('img', 'thumb'); img.alt = 'Comprovante'; getPhoto(s.id).then(b => { if (b) img.src = URL.createObjectURL(b); }); a.prepend(img); }
-    if (s.sig) { const im2 = el('img', 'thumb'); im2.alt = 'Assinatura'; im2.style.background = '#fff'; getPhoto(s.id + '_sig').then(b => { if (b) im2.src = URL.createObjectURL(b); }); a.prepend(im2); }
     li.append(a); dl.append(li);
   });
 
@@ -1529,8 +1527,8 @@ $('#copyBtn').onclick = () => { const t = summaryText(money());
   navigator.clipboard.writeText(t).then(() => status('#moneyStatus', 'Resumo copiado.'), () => status('#moneyStatus', t)); };
 $('#csvBtn').onclick = () => {
   const q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
-  const rows = [['Pacote', 'Endereço', 'Situação', 'Motivo', 'Horário', 'Km', 'Telefone', 'Observação', 'Foto', 'Tentativas', 'Recebido por', 'Nome de quem recebeu', 'Assinatura', 'Código do pacote']];
-  S.stops.slice().sort((a, b) => (a.n || 999) - (b.n || 999)).forEach(s => rows.push([s.n || '', s.addr, s.st === 'done' ? 'Entregue' : s.st === 'failed' ? 'Não entregue' : 'Pendente', s.reason, s.at ? hhmm(s.at) : '', s.km ? km1(s.km) : '', s.phone, s.note, s.photo ? 'sim' : '', s.tries || 1, s.recv ? s.recv.who : '', s.recv ? s.recv.name : '', s.sig ? 'sim' : '', (s.codes || []).join(' ')]));
+  const rows = [['Pacote', 'Endereço', 'Situação', 'Motivo', 'Horário', 'Km', 'Telefone', 'Observação', 'Foto', 'Tentativas', 'Recebido por', 'Nome de quem recebeu', 'Código do pacote']];
+  S.stops.slice().sort((a, b) => (a.n || 999) - (b.n || 999)).forEach(s => rows.push([s.n || '', s.addr, s.st === 'done' ? 'Entregue' : s.st === 'failed' ? 'Não entregue' : 'Pendente', s.reason, s.at ? hhmm(s.at) : '', s.km ? km1(s.km) : '', s.phone, s.note, s.photo ? 'sim' : '', s.tries || 1, s.recv ? s.recv.who : '', s.recv ? s.recv.name : '', (s.codes || []).join(' ')]));
   const blob = new Blob(['﻿' + rows.map(r => r.map(q).join(';')).join('\n')], { type: 'text/csv' });
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'entregas-' + new Date().toISOString().slice(0, 10) + '.csv'; a.click();
 };
@@ -1634,7 +1632,7 @@ function showArrive(grp) {
   const a = el('div', 'acts');
   a.append(btn(many ? '✓ Entregar todos (' + grp.length + ')' : '✓ Entregue', () => { closeSheet(); finishMany(grp, 'done'); goNext(grp); }, 'primary wide'),
     btn('✗ Não entregue', () => { closeSheet(); failFor = grp.map(s => s.id); renderRoute(); $('#nextCard').scrollIntoView({ block: 'start' }); }, 'danger'),
-    btn(nx.photo ? '📷 Trocar foto' : '📷 Foto', () => addPhoto(nx), ''), btn(nx.sig ? '✍️ Refazer' : '✍️ Assinatura', () => openSign(grp), ''));
+    btn(nx.photo ? '📷 Trocar foto' : '📷 Foto', () => addPhoto(nx), ''));
   if (nx.phone) { const d = phoneDigits(nx.phone);
     a.append(link('Avisar: cheguei', 'https://wa.me/' + d + '?text=' + encodeURIComponent('Olá! Sou o entregador do seu pedido e já estou no endereço: ' + nx.addr), ''), link('📞 Ligar', 'tel:+' + d, '')); }
   a.append(btn('Ainda não', () => { dismissed[nx.id] = 1; closeSheet(); }, 'wide'));
@@ -1695,28 +1693,6 @@ function onScan(mode, code) {
   if (!was) speak(String(s.n)); if (got === all.length) { msg.textContent = '🎉 Todos os ' + all.length + ' pacotes conferidos!'; speak('Todos os pacotes conferidos.'); setTimeout(closeScanner, 1500); }
 }
 $('#findScan').onclick = () => openScanner('find');
-
-/* ---------- assinatura do cliente ---------- */
-function openSign(list) {
-  const t = el('h2', null, '✍️ Assinatura de quem recebeu'); t.id = 'sheetTitle';
-  const who = recv && recv.who ? recv.who + (recv.name ? ' (' + recv.name + ')' : '') : 'Cliente';
-  const cv = el('canvas', 'sig'), info = el('p', 'hint', 'Peça para ' + (who === 'Cliente' ? 'o cliente' : 'quem recebeu: ' + who) + ' assinar com o dedo. Pacote #' + list.map(s => s.n).join(', #') + '.');
-  const a = el('div', 'acts'); let drew = false;
-  const clear = () => { const x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, cv.width, cv.height); drew = false; };
-  a.append(btn('✓ Salvar assinatura', async () => {
-    if (!drew) { info.textContent = 'Ainda não tem assinatura. Peça para assinar no quadro branco.'; return; }
-    const blob = await new Promise(r => cv.toBlob(r, 'image/png'));
-    try { for (const s of list) { await putPhoto(s.id + '_sig', blob); s.sig = true; } save(); closeSheet(); renderRoute(); status('#routeStatus', 'Assinatura salva junto com a entrega.'); }
-    catch (e) { info.textContent = 'Não consegui salvar a assinatura.'; }
-  }, 'primary wide'), btn('Limpar', clear, ''), btn('Cancelar', closeSheet, ''));
-  sheet([t, info, cv, a]);
-  requestAnimationFrame(() => { const r = cv.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1); cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr); clear();
-    const x = cv.getContext('2d'); x.lineWidth = 2.6 * dpr; x.lineCap = 'round'; x.lineJoin = 'round'; x.strokeStyle = '#111';
-    let last = null; const pt = e => { const b = cv.getBoundingClientRect(); return [(e.clientX - b.left) * dpr, (e.clientY - b.top) * dpr]; };
-    cv.onpointerdown = e => { cv.setPointerCapture(e.pointerId); last = pt(e); x.beginPath(); x.arc(last[0], last[1], x.lineWidth / 2, 0, 7); x.fillStyle = '#111'; x.fill(); drew = true; };
-    cv.onpointermove = e => { if (!last) return; const p = pt(e); x.beginPath(); x.moveTo(last[0], last[1]); x.lineTo(p[0], p[1]); x.stroke(); last = p; };
-    cv.onpointerup = cv.onpointercancel = () => { last = null; }; });
-}
 
 /* ---------- avaliar oferta de rota ---------- */
 $('#ofBtn').onclick = async () => {
@@ -1807,7 +1783,7 @@ function renderDrive(L) {
   const no = el('button', 'danger'); no.type = 'button'; no.append(el('span', 'ic', '✗'), document.createTextNode('Não entregue'));
   no.onclick = () => { tap(); driveFail = true; renderDrive(); };
   b.append(ok, no);
-  const sec = el('div', 'd-sec'); sec.append(link('🧭 Waze', navW(nx), ''), btn(nx.photo ? '📷 Trocar' : '📷 Foto', () => addPhoto(nx), ''), btn(nx.sig ? '✍️ Refazer' : '✍️ Assinar', () => openSign(grp), ''));
+  const sec = el('div', 'd-sec'); sec.append(link('🧭 Waze', navW(nx), ''), btn(nx.photo ? '📷 Trocar' : '📷 Foto', () => addPhoto(nx), ''));
   if (nx.phone) sec.append(link('📞 Ligar', 'tel:+' + phoneDigits(nx.phone), '')); else sec.append(btn('📋 Lista', () => setDrive(false), ''));
   c.append(b, sec); box.append(c);
 }
