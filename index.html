@@ -255,6 +255,17 @@ table.bt .bb{height:8px;border-radius:0 4px 4px 0;background:var(--chart);min-wi
 .scan-msg{font:600 17px var(--display);min-height:1.4em}
 .scan-msg.ok{color:var(--accent)} .scan-msg.bad{color:var(--warn)}
 .codes{font-size:12px;color:var(--muted)}
+details.card.fold{display:block}
+details.fold>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;min-height:28px}
+details.fold>summary::-webkit-details-marker{display:none}
+details.fold>summary::after{content:"";width:8px;height:8px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg);margin:0 4px 4px auto;transition:transform .2s;flex:none}
+details.fold[open]>summary::after{transform:rotate(-135deg);margin-bottom:-4px}
+details.fold>summary h2{flex:0 1 auto}
+.fold-sum{font-size:12px;color:var(--muted);font-weight:500;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.fold-body{display:flex;flex-direction:column;gap:12px;margin-top:12px}
+.wrap>*,.card>*,.fold-body>*,.d-ctl>*,.drive-in>*,.recv>*,.next>*{min-width:0}
+.wrap .wrap{width:100%;margin:0}
+.seg{width:0;min-width:100%}
 .vehsel{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .vehsel button{flex-direction:column;gap:4px;font-size:30px;padding:14px;border-radius:18px}
 .vehsel button span{font:600 15px var(--display)}
@@ -343,8 +354,8 @@ button.retry{border-color:color-mix(in srgb,var(--accent) 50%,transparent);color
   <!-- ============ PLANEJAR ============ -->
   <section id="tab-plan" class="wrap" style="gap:14px">
     <div id="planToday"></div>
-    <div class="card" id="offerCard">
-      <h2>⚡ Avaliar oferta de rota</h2>
+    <details class="card fold" id="offerCard" data-fold="offer"><summary><h2>⚡ Avaliar oferta de rota</h2></summary><div class="fold-body">
+      
       <p class="hint">Antes de aceitar uma rota de valor fechado (Mercado Livre, Shopee): veja na hora se ela compensa, com os seus custos.</p>
       <div class="grid2">
         <div><label for="ofVal">Valor da rota R$</label><input id="ofVal" type="number" step="1" inputmode="decimal" placeholder="Ex.: 241"></div>
@@ -353,10 +364,10 @@ button.retry{border-color:color-mix(in srgb,var(--accent) 50%,transparent);color
       </div>
       <button id="ofBtn" class="primary" type="button">⚡ Avaliar</button>
       <div id="ofOut" class="wrap" style="gap:10px"></div>
-    </div>
+    </div></details>
     <div id="wxPlan" class="wx" hidden></div>
-    <div class="card">
-      <div class="step-h"><span class="step-n">1</span><h2>Saída</h2></div>
+    <details class="card fold" data-fold="start"><summary><div class="step-h" style="flex:1;min-width:0"><span class="step-n">1</span><h2>Saída</h2><span class="fold-sum" id="startSum"></span></div></summary><div class="fold-body">
+      
       <label for="start">Ponto de partida</label>
       <div class="row">
         <input id="start" class="grow" placeholder="Endereço de saída (ou use o GPS)">
@@ -369,7 +380,7 @@ button.retry{border-color:color-mix(in srgb,var(--accent) 50%,transparent);color
         <div><label for="endMode">Terminar a rota</label><select id="endMode"><option value="">Na última entrega</option><option value="start">No ponto de partida</option><option value="addr">Em outro endereço</option></select></div>
         <div id="endAddrBox" class="full"><label for="endAddr">Endereço final</label><input id="endAddr" placeholder="Ex.: minha casa"></div>
       </div>
-    </div>
+    </div></details>
 
     <div class="card">
       <div class="step-h"><span class="step-n">2</span><h2>Pacotes</h2><span class="chip"><span id="cnt">0</span> na lista</span></div>
@@ -394,13 +405,11 @@ button.retry{border-color:color-mix(in srgb,var(--accent) 50%,transparent);color
       </div>
       <p class="status" id="addStatus"></p>
       <div class="row"><span class="lbl grow">Lista de paradas</span><button id="clearBtn" class="sm danger" type="button">Limpar tudo</button></div>
-      <p class="hint">Toque em ✏️ Editar para pôr telefone, janela de horário, prioridade ou observação.</p>
       <ul class="list" id="planList"></ul>
     </div>
 
     <div class="card" id="simCard">
       <div class="step-h"><span class="step-n">3</span><h2>Otimizar</h2></div>
-      <p class="hint">Se quiser, veja antes se a rota compensa: o app desconta combustível e desgaste do veículo.</p>
       <div class="grid2">
         <div><label for="routePay">Rota paga (total R$)</label><input id="routePay" type="number" step="0.01" inputmode="decimal" placeholder="Vazio = R$ por entrega"></div>
         <div><label for="goalHour">Sua meta R$/hora</label><input id="goalHour" type="number" step="1" inputmode="decimal" placeholder="Ex.: 30"></div>
@@ -470,21 +479,24 @@ button.retry{border-color:color-mix(in srgb,var(--accent) 50%,transparent);color
         <div class="stats">
           <div><b id="stKm">–</b><span id="stKmLbl">km restantes</span></div>
           <div><b id="stTime">–</b><span>tempo restante</span></div>
-          <div><b id="stLate">0</b><span>fora do horário</span></div>
+          <div id="stLateBox"><b id="stLate">0</b><span>fora do horário</span></div>
         </div>
       </div>
       <p class="hint" id="gpsBadge" role="status"></p>
       <div id="checkCard"></div>
       <div id="nextCard"></div>
       <div class="tools">
+        <button id="driveBtn" type="button"><span class="ti" id="driveIc">🚗</span><span id="driveLbl">Modo carro</span></button>
         <button id="reoptBtn" type="button"><span class="ti">🔄</span>Reotimizar</button>
         <button id="quickBtn" type="button"><span class="ti">＋</span>Parada</button>
-        <button id="findBtn" type="button"><span class="ti">🔎</span>Achar</button>
+        <button id="moreBtn" type="button" aria-expanded="false"><span class="ti">⋯</span><span id="moreLbl">Mais</span></button>
+      </div>
+      <div class="tools" id="moreTools" hidden>
         <button id="loadBtn" type="button"><span class="ti">📦</span>Carga</button>
         <button id="revBtn" type="button"><span class="ti">⇅</span>Inverter</button>
-        <button id="sosBtn" type="button"><span class="ti">🛡️</span>Localização</button>
         <button id="notifyBtn" type="button"><span class="ti">📣</span>Avisar</button>
-        <button id="driveBtn" type="button"><span class="ti" id="driveIc">🚗</span><span id="driveLbl">Modo carro</span></button>
+        <button id="sosBtn" type="button"><span class="ti">🛡️</span>Localização</button>
+        <button id="findBtn" type="button"><span class="ti">🔎</span>Achar</button>
       </div>
       <div id="quickCard" class="card" hidden>
         <h2>Adicionar parada no meio da rota</h2>
@@ -497,8 +509,10 @@ button.retry{border-color:color-mix(in srgb,var(--accent) 50%,transparent);color
         <p class="hint" id="loadHint">Escreva o número no pacote. Coloque os últimos no fundo do porta-malas e os primeiros à mão.</p>
         <div class="tablewrap"><table><thead><tr><th>Nº</th><th>Endereço</th><th>Onde pôr</th></tr></thead><tbody id="loadTable"></tbody></table></div>
       </div>
-      <div id="map"></div>
-      <p class="hint">Pino no lugar errado? Arraste no mapa e toque em Reotimizar.</p>
+      <details class="card fold" data-fold="map" id="mapFold"><summary><h2>🗺️ Mapa da rota</h2><span class="fold-sum">a navegação é pelo Waze</span></summary><div class="fold-body">
+        <div id="map"></div>
+        <p class="hint">Pino no lugar errado? Arraste no mapa: o app lembra a posição desse endereço.</p>
+      </div></details>
       <div class="row"><input id="findPkg" class="grow" type="search" placeholder="🔎 Achar pacote: número ou nome da rua" autocomplete="off"><button id="findScan" type="button" title="Achar pelo código de barras">📷 Bipar</button></div>
       <ul class="list" id="findList"></ul>
       <h2>Próximas</h2>
@@ -510,8 +524,8 @@ button.retry{border-color:color-mix(in srgb,var(--accent) 50%,transparent);color
 
   <!-- ============ GANHOS ============ -->
   <section id="tab-money" class="wrap" style="gap:14px" hidden>
-    <div class="card">
-      <h2>Ganhos de hoje</h2>
+    <details class="card fold" data-fold="vals"><summary><h2>⚙️ Valores</h2><span class="fold-sum" id="valsSum"></span></summary><div class="fold-body">
+      
       <div class="grid2">
         <div class="full"><label for="goalDay">Meta de lucro do dia R$</label><input id="goalDay" type="number" step="1" inputmode="decimal" placeholder="Ex.: 200"></div>
         <div><label for="perPkg">R$ por entrega</label><input id="perPkg" type="number" step="0.01" inputmode="decimal" placeholder="Ex.: 4,50"></div>
@@ -521,7 +535,7 @@ button.retry{border-color:color-mix(in srgb,var(--accent) 50%,transparent);color
         <div><label for="other">Outros gastos R$</label><input id="other" type="number" step="0.01" inputmode="decimal" placeholder="Pedágio, lanche…"></div>
         <div><label for="extraKm">Km extras</label><input id="extraKm" type="number" step="0.1" inputmode="decimal" placeholder="Ida ao centro, volta…"></div>
       </div>
-    </div>
+    </div></details>
     <div class="card money">
       <div class="stats">
         <div><b id="mGross">R$ 0</b><span>bruto</span></div>
@@ -552,16 +566,16 @@ button.retry{border-color:color-mix(in srgb,var(--accent) 50%,transparent);color
       <div style="display:flex;flex-direction:column;gap:6px"><span class="lbl">Lucro por dia</span><div class="chart" id="repChart"></div></div>
       <p class="hint" id="repNote"></p>
     </div>
-    <div class="card">
-      <h2>🎯 Metas</h2>
+    <details class="card fold" data-fold="goals"><summary><h2>🎯 Metas</h2><span class="fold-sum" id="goalsSum"></span></summary><div class="fold-body">
+      
       <div class="grid2">
         <div><label for="goalWeek">Meta da semana R$</label><input id="goalWeek" type="number" step="1" inputmode="decimal" placeholder="Ex.: 1000"></div>
         <div><label for="goalMonth">Meta do mês R$</label><input id="goalMonth" type="number" step="1" inputmode="decimal" placeholder="Ex.: 4000"></div>
       </div>
       <div id="goalOut" class="wrap" style="gap:14px"></div>
-    </div>
-    <div class="card">
-      <h2>📍 Onde e quando rende mais</h2>
+    </div></details>
+    <details class="card fold" data-fold="where"><summary><h2>📍 Onde e quando rende mais</h2></summary><div class="fold-body">
+      
       <p class="hint">Lucro por hora de trabalho, já tirando combustível e desgaste, no período escolhido em Relatórios.</p>
       <span class="lbl">Dias da semana</span>
       <div class="tablewrap"><table class="bt" id="repWd"></table></div>
@@ -569,27 +583,27 @@ button.retry{border-color:color-mix(in srgb,var(--accent) 50%,transparent);color
       <div class="tablewrap"><table class="bt" id="repBairro"></table></div>
       <span class="lbl">Horário</span>
       <div class="tablewrap"><table class="bt" id="repHour"></table></div>
-    </div>
-    <div class="card">
-      <h2>🧾 Resumo do mês</h2>
+    </div></details>
+    <details class="card fold" data-fold="mes"><summary><h2>🧾 Resumo do mês</h2><span class="fold-sum">MEI e imposto</span></summary><div class="fold-body">
+      
       <p class="hint">Pra controle do MEI e do imposto de renda.</p>
       <div class="stats" id="mesTiles"></div>
       <p class="hint" id="mesNote"></p>
       <button id="mesCopy" class="sm" type="button" style="align-self:flex-start">📋 Copiar resumo do mês</button>
       <p class="status" id="mesStatus"></p>
-    </div>
-    <div class="card">
-      <h2>Histórico</h2>
+    </div></details>
+    <details class="card fold" data-fold="hist"><summary><h2>📅 Histórico</h2></summary><div class="fold-body">
+      
       <div class="stats" id="histSum"></div>
       <div class="tablewrap"><table><thead><tr><th>Dia</th><th class="r">Entr.</th><th class="r">Km</th><th class="r">Lucro</th></tr></thead><tbody id="histTable"></tbody></table></div>
-    </div>
-    <div class="card">
-      <h2>Backup dos seus dados</h2>
+    </div></details>
+    <details class="card fold" data-fold="bk"><summary><h2>💾 Backup</h2><span class="fold-sum" id="bkSum"></span></summary><div class="fold-body">
+      
       <p class="hint" id="bkInfo"></p>
       <div class="row"><button id="bkSave" class="primary grow" type="button">💾 Salvar backup</button><button id="bkLoad" class="grow" type="button">📂 Restaurar</button></div>
       <input id="bkFile" type="file" accept=".json,application/json" hidden>
       <p class="status" id="bkStatus"></p>
-    </div>
+    </div></details>
   </section>
 
   <!-- ============ CARRO ============ -->
@@ -602,8 +616,8 @@ button.retry{border-color:color-mix(in srgb,var(--accent) 50%,transparent);color
       </div>
       <p class="hint" id="vehHint"></p>
     </div>
-    <div class="card">
-      <h2>Quanto cada km custa de verdade</h2>
+    <details class="card fold" data-fold="cost"><summary><h2>💸 Custo por km</h2><span class="fold-sum" id="costSum"></span></summary><div class="fold-body">
+      
       <p class="hint">Além do combustível, o veículo gasta óleo e pneu, precisa de revisão e perde valor. Preencha o que souber; o que ficar vazio fica fora da conta.</p>
       <div class="grid2">
         <div><label for="oilR">Troca de óleo R$</label><input id="oilR" type="number" step="0.01" inputmode="decimal" placeholder="Ex.: 250"></div>
@@ -617,17 +631,17 @@ button.retry{border-color:color-mix(in srgb,var(--accent) 50%,transparent);color
         <div class="full"><label for="kmYear">Quantos km você roda por ano</label><input id="kmYear" type="number" inputmode="numeric" placeholder="Ex.: 30000"></div>
       </div>
       <div id="costOut" class="wrap" style="gap:8px"></div>
-    </div>
-    <div class="card">
-      <h2>Manutenção</h2>
+    </div></details>
+    <details class="card fold" data-fold="maint"><summary><h2>🔧 Manutenção</h2><span class="fold-sum" id="maintSum"></span></summary><div class="fold-body">
+      
       <label for="odo">Km no painel hoje</label>
       <input id="odo" type="number" inputmode="numeric" placeholder="Ex.: 87450">
       <p class="hint">Quando você encerra o dia, o app soma os km rodados. Confira com o painel de vez em quando. Os intervalos são sugestões: siga o manual do seu veículo.</p>
       <ul class="list" id="maintList"></ul>
       <div class="row"><input id="newMaintName" class="grow" placeholder="Outro item (ex.: bateria)"><input id="newMaintKm" class="mini" type="number" inputmode="numeric" placeholder="a cada km"><button id="addMaint" type="button">Adicionar</button></div>
-    </div>
-    <div class="card">
-      <h2>Abastecimentos</h2>
+    </div></details>
+    <details class="card fold" data-fold="fuel"><summary><h2>⛽ Abastecimentos</h2><span class="fold-sum" id="fuelSum"></span></summary><div class="fold-body">
+      
       <p class="hint">Registre cada vez que abastecer. Com dois tanques cheios registrados, o app calcula quantos km por litro seu veículo faz de verdade e atualiza a conta sozinho.</p>
       <div class="grid2">
         <div><label for="fLit">Litros</label><input id="fLit" type="number" step="0.01" inputmode="decimal" placeholder="Ex.: 38,5"></div>
@@ -639,20 +653,20 @@ button.retry{border-color:color-mix(in srgb,var(--accent) 50%,transparent);color
       <p class="status" id="fStatus"></p>
       <div id="fuelOut" class="stats"></div>
       <div class="tablewrap"><table><thead><tr><th>Dia</th><th class="r">Litros</th><th class="r">R$</th><th class="r">Km</th><th></th></tr></thead><tbody id="fuelTable"></tbody></table></div>
-    </div>
-    <div class="card">
-      <h2>Anotações por endereço</h2>
+    </div></details>
+    <details class="card fold" data-fold="memo"><summary><h2>📝 Anotações por endereço</h2></summary><div class="fold-body">
+      
       <p class="hint">O que você anota numa parada ("portão azul", "interfone quebrado") volta sozinho quando o mesmo endereço aparecer de novo.</p>
       <ul class="list" id="memoList"></ul>
-    </div>
-    <div class="card">
-      <h2>Segurança</h2>
+    </div></details>
+    <details class="card fold" data-fold="safe"><summary><h2>🛡️ Segurança</h2></summary><div class="fold-body">
+      
       <label for="safeContact">WhatsApp de alguém de confiança</label>
       <input id="safeContact" type="tel" inputmode="tel" placeholder="Ex.: 11 91234-5678">
       <p class="hint">Na aba Em rota, o botão 🛡️ Localização manda pra essa pessoa onde você está e qual é a próxima parada. Lugares marcados como área de risco avisam quando uma entrega cair perto deles (até 150 m).</p>
       <span class="lbl">Áreas de risco marcadas</span>
       <ul class="list" id="riskList"></ul>
-    </div>
+    </div></details>
   </section>
 </div>
 
@@ -964,7 +978,8 @@ function renderPlan() {
     const li = el('li', 'item' + (s.bad ? ' bad' : ''));
     li.append(el('div', 'num', s.n || i + 1), el('div', 'addr', s.addr), stopMeta(s));
     const a = el('div', 'acts');
-    a.append(btn('✏️ Editar', () => { editing = s.id; renderPlan(); }), btn('🗑️ Remover', () => { S.stops = S.stops.filter(x => x !== s); save(); renderPlan(); }, 'sm danger'));
+    const rm = btn('🗑️', () => { S.stops = S.stops.filter(x => x !== s); save(); renderPlan(); }, 'sm danger'); rm.setAttribute('aria-label', 'Remover parada'); rm.title = 'Remover';
+    a.append(btn('✏️ Editar', () => { editing = s.id; renderPlan(); }), rm);
     li.append(a);
     if (editing === s.id) li.append(editor(s, renderPlan));
     ul.append(li);
@@ -1350,7 +1365,7 @@ async function addPhoto(s) {
 }
 
 /* ---------- tela Em rota ---------- */
-let map, layer, failFor = null, showLoad = false, noteFor = null;
+let map, layer, failFor = null, showLoad = false, noteFor = null, moreFor = null;
 function renderRoute() {
   const L = live();
   $('#routeEmpty').hidden = !!L; $('#routeBody').hidden = !L; if (!L) { if (driveOn) setDrive(false); return; }
@@ -1361,7 +1376,7 @@ function renderRoute() {
   $('#endEta').textContent = L.pend.length ? 'termina ~' + hhmm(L.end) : '';
   $('#stKm').textContent = km1(L.km); $('#stKmLbl').textContent = S.route.road ? 'km restantes' : 'km restantes (estimado)';
   $('#stTime').textContent = L.pend.length ? dur((L.end - Math.max(Date.now(), S.route.at)) / 1000) : '–';
-  $('#stLate').textContent = L.late;
+  $('#stLate').textContent = L.late; $('#stLateBox').hidden = !L.late && !L.pend.some(s => s.from || s.to);
 
   // próxima parada
   renderCheck(L);
@@ -1420,7 +1435,9 @@ function renderRoute() {
     if (s.g) m.prepend(el('span', 'chip warn', '📦 ' + L.pend.filter(x => x.g === s.g).length + ' no mesmo endereço'));
     li.append(m);
     const a = el('div', 'acts');
-    a.append(link('Waze', navW(s)), link('Maps', navG(s)), btn('↑', () => move(s.id, -1)), btn('↓', () => move(s.id, 1)), btn('Fazer agora', () => move(s.id, -i)), btn(riskNear(s) ? '⚠️ Tirar risco' : '⚠️ Risco', () => { riskNear(s) ? delRiskNear(s) : addRisk(s); save(); drawMap.sig = null; renderRoute(); }));
+    const mo = btn(moreFor === s.id ? 'Menos' : '⋯', () => { moreFor = moreFor === s.id ? null : s.id; renderRoute(); }); mo.setAttribute('aria-label', 'Mais opções desta parada');
+    a.append(link('Waze', navW(s)), btn('Fazer agora', () => move(s.id, -i)), mo);
+    if (moreFor === s.id) a.append(link('Google Maps', navG(s)), btn('↑ Subir', () => move(s.id, -1)), btn('↓ Descer', () => move(s.id, 1)), btn(riskNear(s) ? '⚠️ Tirar risco' : '⚠️ Área de risco', () => { riskNear(s) ? delRiskNear(s) : addRisk(s); save(); drawMap.sig = null; renderRoute(); }));
     li.append(a); ul.append(li);
   });
   if (L.pend.length <= grp.length) ul.append(el('li', 'hint', L.pend.length ? 'Esta é a última parada.' : 'Nada pendente.'));
@@ -1460,6 +1477,7 @@ function move(id, delta) {
   S.route.order = [...o.filter(x => !pendIds.includes(x)), ...pendIds]; save(); renderRoute();
 }
 function drawMap(L) {
+  if (!$('#mapFold').open) { drawMap.sig = null; return; } // mapa fechado: não carrega (economiza internet e bateria)
   if (!window.L) { $('#map').textContent = 'Mapa indisponível sem internet.'; return; }
   const sig = JSON.stringify([L.pend.map(s => [s.id, s.lat, s.lng]), L.done.map(s => s.id), S.route.origin]);
   if (map && sig === drawMap.sig) return; drawMap.sig = sig;
@@ -2174,11 +2192,12 @@ $('#fAdd').onclick = () => {
   else if (!odo) msg += ' Preencha o km do painel para o app calcular o consumo.';
   else msg += ' Registre o próximo tanque cheio para calcular o consumo.';
   ['#fLit', '#fVal', '#fOdo'].forEach(i => $(i).value = ''); $('#fFull').checked = true;
-  save(); renderFuel(); renderCarCost(); renderMaint(); renderAlerts(); status('#fStatus', msg);
+  save(); renderFuel(); renderCarCost(); renderMaint(); renderAlerts(); renderSums(); status('#fStatus', msg);
 };
 
 /* ---------- backup ---------- */
 function renderBackup() {
+  if (typeof renderSums === 'function') try { renderSums(); } catch (e) {}
   const d = S.lastBackup ? Math.floor((Date.now() - S.lastBackup) / 864e5) : null;
   $('#bkInfo').textContent = 'Seus dados ficam só neste celular. Salve um backup toda semana (no Arquivos, no Drive ou mandando pra você no WhatsApp). ' +
     (d == null ? 'Você ainda não fez nenhum backup.' : 'Último backup: ' + (d === 0 ? 'hoje' : d === 1 ? 'ontem' : 'há ' + d + ' dias') + '.') + ' As fotos de comprovante não vão no backup.';
@@ -2396,7 +2415,7 @@ function renderAlerts() {
   if (bkDue) b.append(el('span', due.length ? 'meta' : null, '💾 ' + (S.lastBackup ? 'Seu último backup tem mais de 7 dias.' : 'Você ainda não fez backup dos seus dados.') + ' Toque para salvar.'));
 }
 $('#alertBar').onclick = () => showTab($('#alertBar').dataset.go || 'car');
-function renderCar() { renderCarCost(); renderMaint(); renderFuel(); renderMemo(); renderRisk(); }
+function renderCar() { renderCarCost(); renderMaint(); renderFuel(); renderMemo(); renderRisk(); renderSums(); }
 
 /* ---------- tema ---------- */
 const THEMES = [['', 'automático'], ['dark', 'escuro'], ['light', 'claro (melhor no sol)']];
@@ -2423,6 +2442,23 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) naviga
 
 /* ---------- início ---------- */
 renderPlan(); renderAlerts(); renderSim();
+// sanfonas: abrem e fecham com um toque e lembram como você deixou
+function foldDefault(k) { return ({ offer: false, start: !S.set.start, map: false, vals: !S.set.perPkg && !S.set.routePay, goals: !!(S.set.goalWeek || S.set.goalMonth),
+  where: (S.log || []).length >= 10, mes: false, hist: false, bk: !S.lastBackup || Date.now() - S.lastBackup > 7 * 864e5, cost: !(S.set.oilR || S.set.carVal || S.set.tireR), memo: false, safe: false, maint: S.maint.some(m => maintState(m).cls) || S.set.odo === '', fuel: false })[k] || false; }
+document.querySelectorAll('details.fold').forEach(d => { const k = d.dataset.fold, sv = (S.fold || {})[k]; d.open = sv != null ? sv : foldDefault(k);
+  d.addEventListener('toggle', () => { S.fold = S.fold || {}; S.fold[k] = d.open; save(); if (k === 'map' && d.open && S.route) { drawMap.sig = null; renderRoute(); } if (k === 'cost' && d.open) renderCarCost(); }); });
+function renderSums() {
+  const st = S.set.start ? (S.set.start.startsWith('Minha localização') ? '📍 Minha localização' : S.set.start) : ''; $('#startSum').textContent = [st, S.set.city.split(',')[0]].filter(Boolean).join(' · ');
+  $('#valsSum').textContent = [num(S.set.perPkg) ? brl(num(S.set.perPkg)) + '/entrega' : '', num(S.set.kmL) ? S.set.kmL + ' km/l' : '', num(S.set.fuel) ? brl(num(S.set.fuel)) + '/l' : ''].filter(Boolean).join(' · ');
+  $('#goalsSum').textContent = [num(S.set.goalWeek) ? 'semana ' + brl0(num(S.set.goalWeek)) : '', num(S.set.goalMonth) ? 'mês ' + brl0(num(S.set.goalMonth)) : ''].filter(Boolean).join(' · ');
+  const d = S.lastBackup ? Math.floor((Date.now() - S.lastBackup) / 864e5) : null; $('#bkSum').textContent = d == null ? 'nunca feito' : d === 0 ? 'feito hoje' : 'há ' + d + ' dia(s)';
+  const w = wearPerKm(), f = num(S.set.kmL) > 0 ? num(S.set.fuel) / num(S.set.kmL) : 0; $('#costSum').textContent = f + w.total ? cents(f + w.total) + ' por km' : '';
+  const due = S.maint.filter(m => maintState(m).cls).length; $('#maintSum').textContent = due ? '⚠️ ' + due + ' troca(s) chegando' : (S.set.odo ? 'painel: ' + Number(S.set.odo).toLocaleString('pt-BR') + ' km' : '');
+  const fs = fuelStats(); $('#fuelSum').textContent = fs.kmL ? fs.kmL.toFixed(1).replace('.', ',') + ' km/l de verdade' : (S.fuel.length ? S.fuel.length + ' registrado(s)' : '');
+}
+document.addEventListener('input', () => { clearTimeout(renderSums.t); renderSums.t = setTimeout(renderSums, 300); });
+$('#moreBtn').onclick = () => { const t = $('#moreTools'); t.hidden = !t.hidden; $('#moreLbl').textContent = t.hidden ? 'Mais' : 'Menos'; $('#moreBtn').setAttribute('aria-expanded', !t.hidden); };
+renderSums();
 bgGeocode();
 if (!S.onboarded) { if (S.stops.length || S.hist.length || S.set.start || S.set.perPkg) { S.onboarded = true; save(); } else showOnb(true); }
 if (S.driveOn) { const L0 = live(); if (L0 && S.route.checked && L0.pend.length) { showTab('route'); setDrive(true); } else S.driveOn = false; }
