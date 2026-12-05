@@ -247,6 +247,15 @@ table.bt .bb{height:8px;border-radius:0 4px 4px 0;background:var(--chart);min-wi
 .goal{display:flex;flex-direction:column;gap:6px}
 .goal .row b{font:700 18px var(--display)}
 .pausebox{display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:14px;background:color-mix(in srgb,var(--warn) 12%,transparent);border:1px solid color-mix(in srgb,var(--warn) 35%,transparent)}
+.scan{position:fixed;inset:0;z-index:2100;background:#000;display:flex;flex-direction:column}
+.scan-view{position:relative;flex:1;min-height:0;overflow:hidden}
+.scan video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000}
+.scan-frame{position:absolute;left:10%;right:10%;top:25%;height:50%;border:3px solid #2ff0b0;border-radius:18px;box-shadow:0 0 0 9999px rgba(0,0,0,.35);pointer-events:none}
+.scan-bar{display:flex;flex-direction:column;gap:10px;background:var(--solid);color:var(--fg);padding:14px max(16px,env(safe-area-inset-right,0px)) calc(14px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+.scan-msg{font:600 17px var(--display);min-height:1.4em}
+.scan-msg.ok{color:var(--accent)} .scan-msg.bad{color:var(--warn)}
+.sig{width:100%;height:220px;border-radius:14px;border:1px dashed var(--line);background:#fff;touch-action:none;display:block}
+.codes{font-size:12px;color:var(--muted)}
 .vehsel{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .vehsel button{flex-direction:column;gap:4px;font-size:30px;padding:14px;border-radius:18px}
 .vehsel button span{font:600 15px var(--display)}
@@ -273,7 +282,7 @@ table.bt .bb{height:8px;border-radius:0 4px 4px 0;background:var(--chart);min-wi
 .d-btns button{min-height:112px;font:700 21px/1.15 var(--display);border-radius:26px;flex-direction:column;gap:6px}
 .d-btns button .ic{font-size:34px;line-height:1}
 .d-btns button.danger{border:2px solid color-mix(in srgb,var(--bad) 55%,transparent);background:color-mix(in srgb,var(--bad) 10%,var(--surface))}
-.d-sec{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.d-sec{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
 .d-sec>*{min-height:58px;font-size:15px;border-radius:18px}
 .d-reasons{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .d-reasons button{min-height:72px;font:600 16px/1.2 var(--font);border-radius:20px}
@@ -335,6 +344,17 @@ button.retry{border-color:color-mix(in srgb,var(--accent) 50%,transparent);color
   <!-- ============ PLANEJAR ============ -->
   <section id="tab-plan" class="wrap" style="gap:14px">
     <div id="planToday"></div>
+    <div class="card" id="offerCard">
+      <h2>⚡ Avaliar oferta de rota</h2>
+      <p class="hint">Antes de aceitar uma rota de valor fechado (Mercado Livre, Shopee): veja na hora se ela compensa, com os seus custos.</p>
+      <div class="grid2">
+        <div><label for="ofVal">Valor da rota R$</label><input id="ofVal" type="number" step="1" inputmode="decimal" placeholder="Ex.: 241"></div>
+        <div><label for="ofHrs">Duração (horas)</label><input id="ofHrs" type="number" step="0.5" inputmode="decimal" placeholder="Ex.: 6"></div>
+        <div class="full"><label for="ofFrom">Onde a rota começa (agência)</label><input id="ofFrom" placeholder="Ex.: Rua Paulo Afonso, 48, Cachoeiro de Itapemirim"></div>
+      </div>
+      <button id="ofBtn" class="primary" type="button">⚡ Avaliar</button>
+      <div id="ofOut" class="wrap" style="gap:10px"></div>
+    </div>
     <div id="wxPlan" class="wx" hidden></div>
     <div class="card">
       <div class="step-h"><span class="step-n">1</span><h2>Saída</h2></div>
@@ -480,7 +500,7 @@ button.retry{border-color:color-mix(in srgb,var(--accent) 50%,transparent);color
       </div>
       <div id="map"></div>
       <p class="hint">Pino no lugar errado? Arraste no mapa e toque em Reotimizar.</p>
-      <input id="findPkg" type="search" placeholder="🔎 Achar pacote: número ou nome da rua" autocomplete="off">
+      <div class="row"><input id="findPkg" class="grow" type="search" placeholder="🔎 Achar pacote: número ou nome da rua" autocomplete="off"><button id="findScan" type="button" title="Achar pelo código de barras">📷 Bipar</button></div>
       <ul class="list" id="findList"></ul>
       <h2>Próximas</h2>
       <ul class="list" id="routeList"></ul>
@@ -638,6 +658,10 @@ button.retry{border-color:color-mix(in srgb,var(--accent) 50%,transparent);color
 </div>
 
 <div id="onb" class="drive onb" role="dialog" aria-modal="true" aria-label="Boas-vindas" hidden><div class="drive-in" id="onbIn"></div></div>
+<div id="scan" class="scan" role="dialog" aria-modal="true" aria-label="Leitor de código" hidden>
+  <div class="scan-view"><video id="scanVideo" playsinline muted autoplay></video><div class="scan-frame"></div></div>
+  <div class="scan-bar"><div class="scan-msg" id="scanMsg" role="status">Aponte para o código de barras ou QR code da etiqueta</div><button id="scanClose" class="big" type="button">Fechar</button></div>
+</div>
 <div id="drive" class="drive" role="dialog" aria-modal="true" aria-label="Modo direção" hidden><div class="drive-in" id="driveIn"></div></div>
 <div id="sheet" class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" hidden><div class="sheet-in" id="sheetIn"></div></div>
 
@@ -671,7 +695,7 @@ function hav(a, b) { const R = 6371, r = x => x * Math.PI / 180, dLa = r(b.lat -
 
 /* ---------- estado ---------- */
 const DEF = { set: { start: '', city: '', depart: '', svc: '2', round: false, perPkg: '', fixed: '', kmL: '10', fuel: '6.00', other: '', extraKm: '',
-    routePay: '', goalHour: '', autoNav: 'waze', navBy: 'addr', walkM: '200', arriveM: '80', theme: '', endMode: '', endAddr: '', safeContact: '', speak: '1', carAuto: '1', askRecv: '1', vehicle: 'car', rainAlert: '1', svcAuto: '1', goalWeek: '', goalMonth: '', repPeriod: '30', goalDay: '', msgTpl: '', odo: '', oilR: '', oilKm: '', tireR: '', tireKm: '', carVal: '', depPct: '', maintYear: '', fixedYear: '', kmYear: '' },
+    routePay: '', goalHour: '', autoNav: 'waze', navBy: 'addr', walkM: '200', arriveM: '80', theme: '', endMode: '', endAddr: '', safeContact: '', speak: '1', carAuto: '1', ofFrom: '', askRecv: '1', vehicle: 'car', rainAlert: '1', svcAuto: '1', goalWeek: '', goalMonth: '', repPeriod: '30', goalDay: '', msgTpl: '', odo: '', oilR: '', oilKm: '', tireR: '', tireKm: '', carVal: '', depPct: '', maintYear: '', fixedYear: '', kmYear: '' },
   startCoord: null, endCoord: null, stops: [], route: null, day: null, hist: [], geo: {}, fuel: [], risk: [], memo: [], log: [], pins: {}, lastBackup: 0,
   maint: [ { id: 'oleo', name: 'Troca de óleo e filtro', every: 5000, last: '' }, { id: 'rodizio', name: 'Rodízio e alinhamento', every: 10000, last: '' },
     { id: 'ar', name: 'Filtro de ar', every: 10000, last: '' }, { id: 'freio', name: 'Pastilhas de freio', every: 20000, last: '' }, { id: 'correia', name: 'Correia dentada', every: 50000, last: '' } ] };
@@ -728,7 +752,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && !$
 document.querySelectorAll('nav.tabs button').forEach(b => b.onclick = () => showTab(b.dataset.tab));
 
 /* ---------- campos de configuração ---------- */
-['start', 'city', 'depart', 'svc', 'perPkg', 'fixed', 'kmL', 'fuel', 'other', 'extraKm', 'routePay', 'goalHour', 'autoNav', 'navBy', 'walkM', 'arriveM', 'speak', 'askRecv', 'goalDay', 'carAuto', 'rainAlert', 'svcAuto', 'goalWeek', 'goalMonth',
+['start', 'city', 'depart', 'svc', 'perPkg', 'fixed', 'kmL', 'fuel', 'other', 'extraKm', 'routePay', 'goalHour', 'autoNav', 'navBy', 'walkM', 'ofFrom', 'arriveM', 'speak', 'askRecv', 'goalDay', 'carAuto', 'rainAlert', 'svcAuto', 'goalWeek', 'goalMonth',
  'odo', 'oilR', 'oilKm', 'tireR', 'tireKm', 'carVal', 'depPct', 'maintYear', 'fixedYear', 'kmYear'].forEach(k => {
   const i = $('#' + k); i.value = S.set[k];
   i.addEventListener('input', () => { S.set[k] = i.value; if (k === 'start') S.startCoord = null; save();
@@ -812,11 +836,15 @@ let ocrItems = [], ocrWorker = null, ocrBusy = false;
 function renderOcr() {
   const box = $('#ocrList'); box.replaceChildren();
   ocrItems.forEach(it => { const row = el('div', 'ocr-item'); const ck = el('input'); ck.type = 'checkbox'; ck.checked = it.ok; ck.setAttribute('aria-label', 'Adicionar este endereço');
-    ck.onchange = () => it.ok = ck.checked; const ta = el('textarea'); ta.value = it.text; ta.oninput = () => it.text = ta.value; row.append(ck, ta); box.append(row); });
+    ck.onchange = () => it.ok = ck.checked; const ta = el('textarea'); ta.value = it.text; ta.oninput = () => it.text = ta.value; row.append(ck, ta);
+    if (it.codes && it.codes.length) { const cd = el('div', 'codes', '📦 Código do pacote: ' + it.codes[0] + (it.codes.length > 1 ? ' (+' + (it.codes.length - 1) + ')' : '')); cd.style.gridColumn = '2'; row.append(cd); }
+    box.append(row); });
   $('#ocrBox').hidden = !ocrItems.length; $('#ocrTitle').textContent = ocrItems.length + ' endereço(s) lido(s). Confira antes de adicionar';
 }
-$('#ocrAdd').onclick = () => { const add = ocrItems.filter(it => it.ok && it.text.trim()).map(it => it.text.replace(/\n+/g, ', ').replace(/\s+/g, ' ').trim());
-  if (add.length) addLines(add.join('\n')); status('#addStatus', add.length + ' endereço(s) adicionado(s) das etiquetas.'); ocrItems = []; renderOcr(); };
+$('#ocrAdd').onclick = () => { const add = ocrItems.filter(it => it.ok && it.text.trim());
+  add.forEach(it => { const st = { id: uid(), addr: it.text.replace(/\n+/g, ', ').replace(/\s+/g, ' ').trim(), phone: '', from: '', to: '', prio: 1, note: '', st: 'pending', codes: it.codes || [] }; applyMemo(st); S.stops.push(st); });
+  if (add.length) { save(); renderPlan(); bgGeocode(); }
+  status('#addStatus', add.length + ' endereço(s) adicionado(s) das etiquetas' + (add.some(it => it.codes && it.codes.length) ? ', com o código do pacote para bipar na conferência.' : '.')); ocrItems = []; renderOcr(); };
 async function readLabels(files) {
   if (!files.length || ocrBusy) return; ocrBusy = true;
   try {
@@ -827,7 +855,10 @@ async function readLabels(files) {
     for (let i = 0; i < files.length; i++) {
       status('#addStatus', 'Lendo etiqueta ' + (i + 1) + ' de ' + files.length + '…');
       try { const img = await prepOcr(files[i]); const { data } = ocrWorker ? await ocrWorker.recognize(img) : await T.recognize(img, 'por');
-        let txt = pickAddress(data.text); txt = await refineByCep(txt); if (txt.trim()) { ocrItems.push({ text: txt, ok: true }); okN++; renderOcr(); } } catch (e) {}
+        let txt = pickAddress(data.text); txt = await refineByCep(txt);
+        let codes = []; try { codes = await labelCodes(files[i]); } catch (e) {}
+        (data.text.match(/\bBR\d{12,14}\b/g) || []).forEach(c => { if (!codes.includes(c)) codes.push(c); });
+        if (txt.trim()) { ocrItems.push({ text: txt, ok: true, codes }); okN++; renderOcr(); } } catch (e) {}
     }
     status('#addStatus', okN ? 'Li ' + okN + ' de ' + files.length + ' etiqueta(s). Confira os textos e toque em Adicionar marcados.' : 'Não consegui ler as etiquetas. Tire a foto mais perto e com boa luz.', !okN);
   } catch (err) { status('#addStatus', 'Não consegui carregar o leitor de etiquetas. Confira a internet e tente de novo.', true); }
@@ -1358,7 +1389,7 @@ function renderRoute() {
     a.append(link('Waze', navW(nx), 'primary'), link('Google Maps', navG(nx), 'primary'));
     a.append(btn(grp.length > 1 ? '✓ Entregar todos (' + grp.length + ')' : '✓ Entregue', () => { finishMany(grp, 'done'); goNext(grp); }, ''),
       btn(grp.length > 1 ? '✗ Nenhum entregue' : '✗ Não entregue', () => { failFor = grp.map(s => s.id); renderRoute(); }, 'danger'));
-    a.append(btn(nx.photo ? '📷 Trocar foto' : '📷 Foto comprovante', () => addPhoto(nx), ''), btn(nx.note ? '📝 Editar nota' : '📝 Anotar', () => { noteFor = nx.id; renderRoute(); }, ''));
+    a.append(btn(nx.photo ? '📷 Trocar foto' : '📷 Foto comprovante', () => addPhoto(nx), ''), btn(nx.sig ? '✍️ Refazer assinatura' : '✍️ Assinatura', () => openSign(grp), ''), btn(nx.note ? '📝 Editar nota' : '📝 Anotar', () => { noteFor = nx.id; renderRoute(); }, ''));
     if (nx.phone) { const d = phoneDigits(nx.phone);
       a.append(link('📣 Avisar cliente', 'https://wa.me/' + d + '?text=' + encodeURIComponent(notifyText(nx, e)), ''));
       a.append(link('📞 Ligar', 'tel:+' + d, '')); }
@@ -1404,6 +1435,7 @@ function renderRoute() {
     li.append(el('div', 'num', s.n || '•'), el('div', 'addr', s.addr), el('div', 'meta', (s.st === 'done' ? 'Entregue' + (s.recv ? ' · ' + s.recv.who + (s.recv.name ? ' (' + s.recv.name + ')' : '') : '') : 'Não entregue: ' + s.reason) + ' às ' + hhmm(s.at)));
     const a = el('div', 'acts'); a.append(btn('Desfazer', () => undo(s)), btn(s.photo ? '📷 Trocar foto' : '📷 Foto', () => addPhoto(s)));
     if (s.photo) { const img = el('img', 'thumb'); img.alt = 'Comprovante'; getPhoto(s.id).then(b => { if (b) img.src = URL.createObjectURL(b); }); a.prepend(img); }
+    if (s.sig) { const im2 = el('img', 'thumb'); im2.alt = 'Assinatura'; im2.style.background = '#fff'; getPhoto(s.id + '_sig').then(b => { if (b) im2.src = URL.createObjectURL(b); }); a.prepend(im2); }
     li.append(a); dl.append(li);
   });
 
@@ -1497,8 +1529,8 @@ $('#copyBtn').onclick = () => { const t = summaryText(money());
   navigator.clipboard.writeText(t).then(() => status('#moneyStatus', 'Resumo copiado.'), () => status('#moneyStatus', t)); };
 $('#csvBtn').onclick = () => {
   const q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
-  const rows = [['Pacote', 'Endereço', 'Situação', 'Motivo', 'Horário', 'Km', 'Telefone', 'Observação', 'Foto', 'Tentativas', 'Recebido por', 'Nome de quem recebeu']];
-  S.stops.slice().sort((a, b) => (a.n || 999) - (b.n || 999)).forEach(s => rows.push([s.n || '', s.addr, s.st === 'done' ? 'Entregue' : s.st === 'failed' ? 'Não entregue' : 'Pendente', s.reason, s.at ? hhmm(s.at) : '', s.km ? km1(s.km) : '', s.phone, s.note, s.photo ? 'sim' : '', s.tries || 1, s.recv ? s.recv.who : '', s.recv ? s.recv.name : '']));
+  const rows = [['Pacote', 'Endereço', 'Situação', 'Motivo', 'Horário', 'Km', 'Telefone', 'Observação', 'Foto', 'Tentativas', 'Recebido por', 'Nome de quem recebeu', 'Assinatura', 'Código do pacote']];
+  S.stops.slice().sort((a, b) => (a.n || 999) - (b.n || 999)).forEach(s => rows.push([s.n || '', s.addr, s.st === 'done' ? 'Entregue' : s.st === 'failed' ? 'Não entregue' : 'Pendente', s.reason, s.at ? hhmm(s.at) : '', s.km ? km1(s.km) : '', s.phone, s.note, s.photo ? 'sim' : '', s.tries || 1, s.recv ? s.recv.who : '', s.recv ? s.recv.name : '', s.sig ? 'sim' : '', (s.codes || []).join(' ')]));
   const blob = new Blob(['﻿' + rows.map(r => r.map(q).join(';')).join('\n')], { type: 'text/csv' });
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'entregas-' + new Date().toISOString().slice(0, 10) + '.csv'; a.click();
 };
@@ -1602,7 +1634,7 @@ function showArrive(grp) {
   const a = el('div', 'acts');
   a.append(btn(many ? '✓ Entregar todos (' + grp.length + ')' : '✓ Entregue', () => { closeSheet(); finishMany(grp, 'done'); goNext(grp); }, 'primary wide'),
     btn('✗ Não entregue', () => { closeSheet(); failFor = grp.map(s => s.id); renderRoute(); $('#nextCard').scrollIntoView({ block: 'start' }); }, 'danger'),
-    btn(nx.photo ? '📷 Trocar foto' : '📷 Foto', () => addPhoto(nx), ''));
+    btn(nx.photo ? '📷 Trocar foto' : '📷 Foto', () => addPhoto(nx), ''), btn(nx.sig ? '✍️ Refazer' : '✍️ Assinatura', () => openSign(grp), ''));
   if (nx.phone) { const d = phoneDigits(nx.phone);
     a.append(link('Avisar: cheguei', 'https://wa.me/' + d + '?text=' + encodeURIComponent('Olá! Sou o entregador do seu pedido e já estou no endereço: ' + nx.addr), ''), link('📞 Ligar', 'tel:+' + d, '')); }
   a.append(btn('Ainda não', () => { dismissed[nx.id] = 1; closeSheet(); }, 'wide'));
@@ -1618,6 +1650,112 @@ function showLeft(s, L) {
   beep();
 }
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#sheet').hidden) closeSheet(); });
+
+/* ---------- código de barras / QR (ZXing, carrega só quando usar) ---------- */
+let zxP;
+function loadZX() { if (window.ZXing) return Promise.resolve(window.ZXing); return zxP || (zxP = new Promise((res, rej) => { const sc = document.createElement('script');
+  sc.src = 'https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js'; sc.onload = () => res(window.ZXing); sc.onerror = () => { zxP = null; rej(new Error('sem internet')); }; document.head.append(sc); })); }
+function zxReader(Z) { const h = new Map(); h.set(Z.DecodeHintType.TRY_HARDER, true); const r = new Z.MultiFormatReader(); r.setHints(h); return r; }
+function zxDecode(Z, reader, canvas) { try { return reader.decode(new Z.BinaryBitmap(new Z.HybridBinarizer(new Z.HTMLCanvasElementLuminanceSource(canvas)))).getText(); } catch (e) { return null; } }
+async function labelCodes(file) { // lê os códigos da foto da etiqueta, em pedaços (a etiqueta tem vários)
+  const Z = await loadZX(), reader = zxReader(Z), img = await createImageBitmap(file, { imageOrientation: 'from-image' }), W = img.width, H = img.height, found = new Set();
+  for (const n of [1, 2, 3]) { const sw = Math.min(W, W / n * 1.3), sh = Math.min(H, H / n * 1.3);
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const sx = Math.max(0, Math.min(W - sw, i * W / n - sw * .12)), sy = Math.max(0, Math.min(H - sh, j * H / n - sh * .12)), k = Math.min(1, 1400 / Math.max(sw, sh));
+      const c = document.createElement('canvas'); c.width = Math.round(sw * k); c.height = Math.round(sh * k); c.getContext('2d').drawImage(img, sx, sy, sw, sh, 0, 0, c.width, c.height);
+      const t = zxDecode(Z, reader, c); if (t && t.length >= 6 && t.length <= 60) found.add(t.trim()); } }
+  return [...found];
+}
+const stopByCode = code => S.stops.find(s => (s.codes || []).some(c => c === code || (code.length >= 10 && (c.includes(code) || code.includes(c)))));
+let scanStream = null, scanTimer = null, scanLast = {};
+async function openScanner(mode) {
+  const box = $('#scan'), msg = $('#scanMsg'), v = $('#scanVideo'); box.hidden = false; msg.className = 'scan-msg'; msg.textContent = 'Abrindo a câmera…';
+  let Z; try { Z = await loadZX(); } catch (e) { msg.className = 'scan-msg bad'; msg.textContent = 'Não consegui carregar o leitor. Confira a internet.'; return; }
+  try { scanStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false }); }
+  catch (e) { msg.className = 'scan-msg bad'; msg.textContent = 'Não consegui abrir a câmera. Permita o acesso à câmera para o app.'; return; }
+  v.srcObject = scanStream; try { await v.play(); } catch (e) {}
+  msg.textContent = mode === 'conf' ? 'Aponte para o código de cada pacote' : 'Aponte para o código do pacote que você procura';
+  const reader = zxReader(Z), c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: true });
+  scanTimer = setInterval(() => {
+    if (!v.videoWidth) return; const sw = v.videoWidth * .8, sh = v.videoHeight * .5, k = Math.min(1, 1000 / sw);
+    c.width = Math.round(sw * k); c.height = Math.round(sh * k); x.drawImage(v, (v.videoWidth - sw) / 2, (v.videoHeight - sh) / 2, sw, sh, 0, 0, c.width, c.height);
+    const code = zxDecode(Z, reader, c); if (!code || Date.now() - (scanLast[code] || 0) < 2500) return; scanLast[code] = Date.now();
+    onScan(mode, code.trim());
+  }, 220);
+}
+function closeScanner() { clearInterval(scanTimer); scanTimer = null; if (scanStream) scanStream.getTracks().forEach(t => t.stop()); scanStream = null; $('#scanVideo').srcObject = null; $('#scan').hidden = true; }
+$('#scanClose').onclick = closeScanner;
+function onScan(mode, code) {
+  const msg = $('#scanMsg'), s = stopByCode(code); try { navigator.vibrate && navigator.vibrate(s ? 40 : [30, 60, 30]); } catch (e) {}
+  if (!s) { msg.className = 'scan-msg bad'; msg.textContent = '✗ Esse pacote não está na lista (' + code.slice(0, 18) + ')'; beep(); return; }
+  if (mode === 'find') { closeScanner(); $('#findPkg').value = String(s.n || s.addr); renderFind(); $('#findPkg').scrollIntoView({ behavior: 'smooth', block: 'center' }); speak('Pacote ' + (s.n || '') + ', ' + spotOf(s) + '.'); return; }
+  const R = S.route; if (!R) return; R.loaded = R.loaded || {};
+  const all = live().all.filter(x => x.st === 'pending'), was = R.loaded[s.id]; R.loaded[s.id] = 1; save(); renderRoute();
+  const got = all.filter(x => R.loaded[x.id]).length;
+  msg.className = 'scan-msg ok'; msg.textContent = (was ? '#' + s.n + ' já estava conferido' : '✓ #' + s.n + ' conferido') + ' · ' + got + ' de ' + all.length;
+  if (!was) speak(String(s.n)); if (got === all.length) { msg.textContent = '🎉 Todos os ' + all.length + ' pacotes conferidos!'; speak('Todos os pacotes conferidos.'); setTimeout(closeScanner, 1500); }
+}
+$('#findScan').onclick = () => openScanner('find');
+
+/* ---------- assinatura do cliente ---------- */
+function openSign(list) {
+  const t = el('h2', null, '✍️ Assinatura de quem recebeu'); t.id = 'sheetTitle';
+  const who = recv && recv.who ? recv.who + (recv.name ? ' (' + recv.name + ')' : '') : 'Cliente';
+  const cv = el('canvas', 'sig'), info = el('p', 'hint', 'Peça para ' + (who === 'Cliente' ? 'o cliente' : 'quem recebeu: ' + who) + ' assinar com o dedo. Pacote #' + list.map(s => s.n).join(', #') + '.');
+  const a = el('div', 'acts'); let drew = false;
+  const clear = () => { const x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, cv.width, cv.height); drew = false; };
+  a.append(btn('✓ Salvar assinatura', async () => {
+    if (!drew) { info.textContent = 'Ainda não tem assinatura. Peça para assinar no quadro branco.'; return; }
+    const blob = await new Promise(r => cv.toBlob(r, 'image/png'));
+    try { for (const s of list) { await putPhoto(s.id + '_sig', blob); s.sig = true; } save(); closeSheet(); renderRoute(); status('#routeStatus', 'Assinatura salva junto com a entrega.'); }
+    catch (e) { info.textContent = 'Não consegui salvar a assinatura.'; }
+  }, 'primary wide'), btn('Limpar', clear, ''), btn('Cancelar', closeSheet, ''));
+  sheet([t, info, cv, a]);
+  requestAnimationFrame(() => { const r = cv.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1); cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr); clear();
+    const x = cv.getContext('2d'); x.lineWidth = 2.6 * dpr; x.lineCap = 'round'; x.lineJoin = 'round'; x.strokeStyle = '#111';
+    let last = null; const pt = e => { const b = cv.getBoundingClientRect(); return [(e.clientX - b.left) * dpr, (e.clientY - b.top) * dpr]; };
+    cv.onpointerdown = e => { cv.setPointerCapture(e.pointerId); last = pt(e); x.beginPath(); x.arc(last[0], last[1], x.lineWidth / 2, 0, 7); x.fillStyle = '#111'; x.fill(); drew = true; };
+    cv.onpointermove = e => { if (!last) return; const p = pt(e); x.beginPath(); x.moveTo(last[0], last[1]); x.lineTo(p[0], p[1]); x.stroke(); last = p; };
+    cv.onpointerup = cv.onpointercancel = () => { last = null; }; });
+}
+
+/* ---------- avaliar oferta de rota ---------- */
+$('#ofBtn').onclick = async () => {
+  const out = $('#ofOut'), val = num($('#ofVal').value), hrs = num($('#ofHrs').value); out.replaceChildren();
+  if (!val || !hrs) { out.append(el('p', 'status err', 'Preencha o valor da rota e quantas horas ela dura.')); return; }
+  $('#ofBtn').disabled = true; out.append(el('p', 'status', 'Calculando…'));
+  try {
+    const H = S.hist.filter(h => h.hours > 0.5 && h.km > 0).slice(-30), sh = H.reduce((a, h) => a + h.hours, 0);
+    const own = H.length >= 2, kmPerH = own ? H.reduce((a, h) => a + h.km, 0) / sh : 12.5, pkgPerH = own ? H.reduce((a, h) => a + h.done, 0) / sh : null;
+    const costKm = (num(S.set.kmL) > 0 ? num(S.set.fuel) / num(S.set.kmL) : 0) + wearPerKm().total;
+    let goKm = 0, goH = 0, goTxt = '';
+    const from = $('#ofFrom').value.trim();
+    if (from) {
+      const ag = await geocode(from); let me = lastPos && Date.now() - lastPos.ts < 300000 ? lastPos : null;
+      if (!me) { try { me = await gps(10000); } catch (e) { me = S.startCoord; } }
+      if (ag && me) {
+        try { const j = await (await fetch('https://router.project-osrm.org/route/v1/driving/' + me.lng.toFixed(6) + ',' + me.lat.toFixed(6) + ';' + ag.lng.toFixed(6) + ',' + ag.lat.toFixed(6) + '?overview=false')).json();
+          if (j.code === 'Ok') { goKm = j.routes[0].distance / 1000 * 2; goH = j.routes[0].duration / 3600 * 2; } } catch (e) {}
+        if (!goKm) { goKm = hav(me, ag) * 1.35 * 2; goH = goKm / 50; }
+        goTxt = goKm > 2 ? 'Ida e volta até a agência: ' + km1(goKm) + ' km e ' + dur(goH * 3600) + '.' : 'Você já está perto da agência.';
+      } else goTxt = 'Não achei o endereço da agência; a conta não inclui o deslocamento até ela.';
+    }
+    const rKm = hrs * kmPerH, tKm = rKm + goKm, tH = hrs + goH, cost = tKm * costKm, net = val - cost, perH = net / tH, goal = num(S.set.goalHour);
+    const minVal = goal ? goal * tH + cost : null;
+    out.replaceChildren();
+    let v, cls; if (net <= 0) { v = '❌ Prejuízo: não pega'; cls = 'bad'; } else if (!goal) { v = 'Sobra ' + brl(net) + ' (' + brl(perH) + '/h)'; cls = 'good'; }
+    else if (perH >= goal) { v = '✅ Vale a pena'; cls = 'good'; } else if (perH >= goal * .8) { v = '⚠️ No limite da sua meta'; cls = 'mid'; } else { v = '❌ Abaixo da sua meta'; cls = 'bad'; }
+    out.append(el('div', 'verdict ' + cls, v));
+    const st = el('div', 'stats'); [[brl(net), 'lucro estimado'], [brl(perH), 'por hora'], [km1(tKm) + ' km', 'no total'], [dur(tH * 3600), 'do seu dia'], [brl(cost), 'combustível + desgaste'],
+      [pkgPerH ? '≈ ' + Math.round(pkgPerH * hrs) : '?', 'pacotes (estimativa)']].forEach(([b2, l]) => { const d = el('div'); d.append(el('b', null, b2), el('span', null, l)); st.append(d); });
+    out.append(st);
+    const notes = [];
+    if (goTxt) notes.push(goTxt);
+    notes.push(own ? 'Km e pacotes pela sua média real: ' + km1(kmPerH) + ' km/h' + (pkgPerH ? ' e ' + km1(pkgPerH) + ' pacotes/h' : '') + ' (' + H.length + ' dias).' : 'Ainda sem histórico seu: usei ' + km1(kmPerH) + ' km por hora de rota, um valor genérico. Encerre alguns dias para a conta ficar com a sua cara.');
+    if (!costKm) notes.push('Preencha o consumo e o preço do combustível (aba Ganhos) para a conta descontar os gastos.');
+    if (minVal) notes.push('Para bater sua meta de ' + brl(goal) + '/h, a rota precisaria pagar pelo menos ' + brl(minVal) + '.'); else notes.push('Coloque sua meta de lucro por hora no passo 3 para o app dizer se vale.');
+    notes.forEach(t2 => out.append(el('p', 'hint', t2)));
+  } finally { $('#ofBtn').disabled = false; }
+};
 
 /* ---------- modo carro ---------- */
 let driveOn = false, driveArr = null, driveFail = false;
@@ -1669,7 +1807,7 @@ function renderDrive(L) {
   const no = el('button', 'danger'); no.type = 'button'; no.append(el('span', 'ic', '✗'), document.createTextNode('Não entregue'));
   no.onclick = () => { tap(); driveFail = true; renderDrive(); };
   b.append(ok, no);
-  const sec = el('div', 'd-sec'); sec.append(link('🧭 Waze', navW(nx), ''), btn(nx.photo ? '📷 Trocar' : '📷 Foto', () => addPhoto(nx), ''));
+  const sec = el('div', 'd-sec'); sec.append(link('🧭 Waze', navW(nx), ''), btn(nx.photo ? '📷 Trocar' : '📷 Foto', () => addPhoto(nx), ''), btn(nx.sig ? '✍️ Refazer' : '✍️ Assinar', () => openSign(grp), ''));
   if (nx.phone) sec.append(link('📞 Ligar', 'tel:+' + phoneDigits(nx.phone), '')); else sec.append(btn('📋 Lista', () => setDrive(false), ''));
   c.append(b, sec); box.append(c);
 }
@@ -1902,7 +2040,11 @@ function renderCheck(L) {
   }, miss.length ? 'big' : 'primary big');
   const skip = btn('Pular conferência', () => { R.checked = true; if (!S.day) S.day = { start: Date.now() }; save(); renderRoute(); if (S.set.carAuto) setDrive(true); }, 'sm'); skip.style.alignSelf = 'flex-start';
   const withPhone = all.filter(s => s.phone).length;
-  c.append(prog, bar, pk, el('span', 'lbl', 'Checklist'), ck);
+  const withCode = all.filter(s => s.codes && s.codes.length).length;
+  const bip = btn('📷 Bipar pacotes' + (withCode ? ' (' + withCode + ' com código)' : ''), () => openScanner('conf'), withCode ? 'primary' : '');
+  c.append(prog, bar, bip);
+  if (!withCode) c.append(el('p', 'hint', 'Para bipar, adicione os pacotes pela foto da etiqueta: o app guarda o código de cada um. Os outros você marca tocando no número.'));
+  c.append(pk, el('span', 'lbl', 'Checklist'), ck);
   if (withPhone) c.append(btn('📣 Avisar os clientes (' + withPhone + ' com telefone)', showNotify, ''));
   c.append(go, skip); box.append(c);
 }
